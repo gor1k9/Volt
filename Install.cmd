@@ -62,9 +62,9 @@ if not exist "%dest%" mkdir "%dest%" || goto fail
 "%ps%" -NoProfile -Command "$ErrorActionPreference='Stop'; $names='Volt.exe','VoltStudio.exe','batteryhub-json.exe','Notices.txt','BatteryHub-LICENSE.txt';$id=[guid]::NewGuid().ToString();$done=@();try{foreach($n in $names){$p=Join-Path $env:dest $n;$source=Join-Path $env:out $n;$tmp=$p+'.'+$id+'.tmp';[IO.File]::Copy($source,$tmp);if((Get-FileHash -LiteralPath $source).Hash -ne (Get-FileHash -LiteralPath $tmp).Hash){throw $n};if([IO.File]::Exists($p)){[IO.File]::Replace($tmp,$p,$p+'.'+$id+'.bak')}else{[IO.File]::Move($tmp,$p)};$done+=$p}}catch{foreach($p in $done){$bak=$p+'.'+$id+'.bak';if([IO.File]::Exists($bak)){[IO.File]::Replace($bak,$p,$null)}else{[IO.File]::Delete($p)}};throw};foreach($p in $done){[IO.File]::Delete($p+'.'+$id+'.bak')}" || goto fail
 if /i "%~1"=="--test" exit /b 0
 "%ps%" -NoProfile -Command "$ErrorActionPreference='Stop';$exe=Join-Path $env:dest 'Volt.exe';$q=[char]34+$exe+[char]34;$key=[Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Software\Microsoft\Windows\CurrentVersion\Uninstall\VoltTray');$props=@{DisplayName='Volt';DisplayVersion='7.4.0';DisplayIcon=$exe;InstallLocation=$env:dest;UninstallString=$q+' --uninstall';NoModify=1;NoRepair=1};foreach($k in $props.Keys){$key.SetValue($k,$props[$k])};$key.Close();[Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Software\Microsoft\Windows\CurrentVersion\Run').SetValue('VoltTray',$q);$shell=New-Object -ComObject WScript.Shell;foreach($n in 'Volt','Volt Studio'){$s=$shell.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Programs')) ($n+'.lnk')));$s.TargetPath=Join-Path $env:dest ($n.Replace(' ','')+'.exe');$s.WorkingDirectory=$env:dest;$s.Save()}" || goto fail
-endlocal & start "" /D "%dest%" "%dest%\Volt.exe" || goto fail
+endlocal
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "$ErrorActionPreference='Stop'; $dir=Join-Path $env:LOCALAPPDATA 'Programs\VoltTray'; $app=Start-Process -FilePath (Join-Path $dir 'Volt.exe') -WorkingDirectory $dir -PassThru; if ($app.WaitForExit(5000)) {throw ('Volt exited with code '+$app.ExitCode)}; $evt=[Threading.EventWaitHandle]::OpenExisting('Local\VoltTrayQuitV4'); $evt.Dispose(); Write-Host ('Volt PID '+$app.Id)" || goto fail
 echo Готово. Настройки находятся в меню Пуск — Volt Studio.
-timeout /t 5 >nul
 exit /b 0
 
 :rust

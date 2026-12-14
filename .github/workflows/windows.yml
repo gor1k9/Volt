@@ -38,13 +38,13 @@ jobs:
           if ($app.WaitForExit(12000)) { throw "Volt stopped unexpectedly" }
           $quit = [Threading.EventWaitHandle]::OpenExisting('Local\VoltTrayQuitV4')
           [void]$quit.Set()
+          $quit.Dispose()
           if (!$app.WaitForExit(15000) -or $app.ExitCode -ne 0) { throw "Volt shutdown failed" }
-      - name: Install for the disposable runner user
-        shell: cmd
-        run: call Install.cmd
-      - name: Check Start menu, startup registration and running app
+      - name: Install and verify startup, registration, shortcuts and shutdown
         shell: pwsh
         run: |
+          & .\Install.cmd
+          if ($LASTEXITCODE -ne 0) { throw "Install failed" }
           $dest = "$env:LOCALAPPDATA\Programs\VoltTray"
           $exe = Join-Path $dest Volt.exe
           $reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion'
