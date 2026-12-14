@@ -39,3 +39,25 @@ jobs:
           $quit = [Threading.EventWaitHandle]::OpenExisting('Local\VoltTrayQuitV4')
           [void]$quit.Set()
           if (!$app.WaitForExit(15000) -or $app.ExitCode -ne 0) { throw "Volt shutdown failed" }
+      - name: Install for the disposable runner user
+        shell: cmd
+        run: call Install.cmd
+      - name: Check Start menu, startup registration and running app
+        shell: pwsh
+        run: |
+          $dest = "$env:LOCALAPPDATA\Programs\VoltTray"
+          $exe = Join-Path $dest Volt.exe
+          $reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion'
+          $programs = [Environment]::GetFolderPath('Programs')
+          foreach ($n in 'Volt','Volt Studio') {
+            if (!(Test-Path "$programs\$n.lnk")) { throw "Missing shortcut for $n" }
+          }
+          if ((Get-ItemPropertyValue "$reg\Run" VoltTray) -ne ('"' + $exe + '"')) { throw "Incorrect startup entry" }
+          if ((Get-ItemPropertyValue "$reg\Uninstall\VoltTray" UninstallString) -ne ('"' + $exe + '" --uninstall')) { throw "Incorrect uninstall entry" }
+          foreach ($n in 'Volt.exe','VoltStudio.exe','batteryhub-json.exe') {
+            if ((Get-FileHash "$dest\$n").Hash -ne (Get-FileHash "tools\build\$n").Hash) { throw $n }
+          }
+          $app = Get-Process Volt | Where-Object Path -eq $exe
+          if (!$app -or $app.WaitForExit(5000)) { throw "Startup failed" }
+          [void][Threading.EventWaitHandle]::OpenExisting('Local\VoltTrayQuitV4').Set()
+          if (!$app.WaitForExit(15000)) { throw "Shutdown failed" }
