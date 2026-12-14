@@ -1,0 +1,13 @@
+*.exe
+*.pdb
+*.zip
+*.log
+*.tmp
+*.csv
+*.pfx
+*.key
+.env
+.vs/
+target/
+interface.json
+

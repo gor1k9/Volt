@@ -1,0 +1,12 @@
+﻿Volt 7.4 и Volt Studio • Windows x64
+Лицензионные сведения о batteryhub-json (BatteryHub 2.9.0)
+Авторы BatteryHub — ferloom и участники BatteryHub. Лицензия GPL-3.0-or-later.
+https://github.com/ferloom/Wireless-Device-Battery-Monitor
+Исходная ревизия 63125a93b0ac75d86aec8aa9a1a9c984d0817744.
+Изменения от 13.12.2026 для Volt: отключено добавление графических ресурсов для GNU,
+добавлены отдельные категории микрофонов, колонок и внутриканальных наушников в JSON.
+Текст лицензии прилагается в BatteryHub-LICENSE.txt. Исходники входят в Volt-source.zip.
+
+Реализация Volt на C# находится в Hardware.cs. Веб-редактор клавиатуры https://kb75.wlmouse.gg/ открывается только по кнопке.
+
+Изменения BatteryHub от 13.12.2026 в Volt 7.3 (GPL-3.0-or-later). В src/bin/json.rs добавлены сведения о поддерживаемых уровнях DPI и отдельный режим --volt-dpi для явной записи выбранного значения на совместимых Logitech и Razer. Обычный запуск считывает параметры.
