@@ -10,15 +10,23 @@ jobs:
   verify:
     runs-on: windows-2022
     timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: 'Пользователь/Downloads/Volt-main (1)/Volt-main'
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          path: 'Пользователь/Downloads/Volt-main (1)/Volt-main'
       - name: Build from source and stage installation
-        shell: cmd
-        run: call Install.cmd --test
+        shell: pwsh
+        run: |
+          $before = @(subst.exe)
+          & .\Install.cmd --test
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+          if (("$before") -ne ("$(subst.exe)")) { throw 'Drive mapping left behind' }
       - name: Check installed files and launch Volt Studio tests
-        working-directory: tools/test-install
+        working-directory: 'Пользователь/Downloads/Volt-main (1)/Volt-main/tools/test-install'
         shell: pwsh
         run: |
           foreach ($n in 'Volt.exe','VoltStudio.exe','batteryhub-json.exe','Notices.txt','BatteryHub-LICENSE.txt') {
@@ -28,7 +36,7 @@ jobs:
           if (!$app.WaitForExit(90000) -or $app.ExitCode -ne 0) { throw "Studio test failed" }
           if (!(Test-Path Order.png) -or @(Get-ChildItem Studio*.png).Count -ne 8) { throw "Incomplete UI test" }
       - name: Verify device reader and launch Volt
-        working-directory: tools/test-install
+        working-directory: 'Пользователь/Downloads/Volt-main (1)/Volt-main/tools/test-install'
         shell: pwsh
         run: |
           $data = & .\batteryhub-json.exe
