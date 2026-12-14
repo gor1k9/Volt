@@ -1,0 +1,41 @@
+name: Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['Install.cmd', 'Source/**', '.github/workflows/windows.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build from source and stage installation
+        shell: cmd
+        run: call Install.cmd --test
+      - name: Check installed files and launch Volt Studio tests
+        working-directory: tools/test-install
+        shell: pwsh
+        run: |
+          foreach ($n in 'Volt.exe','VoltStudio.exe','batteryhub-json.exe','Notices.txt','BatteryHub-LICENSE.txt') {
+            if ((Get-FileHash $n).Hash -ne (Get-FileHash "../build/$n").Hash) { throw $n }
+          }
+          $app = Start-Process .\VoltStudio.exe -ArgumentList '--test' -PassThru
+          if (!$app.WaitForExit(90000) -or $app.ExitCode -ne 0) { throw "Studio test failed" }
+          if (!(Test-Path Order.png) -or @(Get-ChildItem Studio*.png).Count -ne 8) { throw "Incomplete UI test" }
+      - name: Verify device reader and launch Volt
+        working-directory: tools/test-install
+        shell: pwsh
+        run: |
+          $data = & .\batteryhub-json.exe
+          if ($LASTEXITCODE -ne 0 -or !($data -join '').Trim().StartsWith('[')) { throw "Reader failed" }
+          $null = $data | ConvertFrom-Json
+          $app = Start-Process .\Volt.exe -PassThru
+          if ($app.WaitForExit(12000)) { throw "Volt stopped unexpectedly" }
+          $quit = [Threading.EventWaitHandle]::OpenExisting('Local\VoltTrayQuitV4')
+          [void]$quit.Set()
+          if (!$app.WaitForExit(15000) -or $app.ExitCode -ne 0) { throw "Volt shutdown failed" }
