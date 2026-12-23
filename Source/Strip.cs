@@ -77,13 +77,13 @@ partial class Volt {
   List<Device> items=new List<Device>();
   int unit,first,slots,over=-1;
   bool light;
-  string last="";Rectangle actual;
+  IntPtr oldBar;string last="";Rectangle actual;
   protected override bool ShowWithoutActivation{get{return true;}}
   protected override CreateParams CreateParams{get{var c=base.CreateParams;c.ExStyle|=0x80000|0x08000000|0x80;return c;}}
   public Strip(Volt v){
    host=v;peek.Tick+=PreviewTick;Text="Volt • Заряд";FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;StartPosition=FormStartPosition.Manual;
    ripple.Tick+=delegate{if(Visible&&cfg.Motion!=0&&cfg.FxBar&&!cfg.NoWidgetBase)RefreshStyle();else ripple.Stop();};
-   tick.Tick+=delegate{host.Reload();RefreshProfile();if(host.rescan&&!host.busy)host.Poll();Place();};tick.Start();
+   tick.Tick+=delegate{if(tick.Interval!=(cfg.SafeTray?900:500))tick.Interval=cfg.SafeTray?900:500;host.Reload();host.GameTick();RefreshProfile();if(host.rescan&&!host.busy)host.Poll();Place();};tick.Start();
   }
   protected override void Dispose(bool disposing){if(disposing){profileChanged.Dispose();if(actions!=null)actions.Dispose();ripple.Dispose();tick.Dispose();peek.Dispose();}base.Dispose(disposing);}
   public void Sync(){
@@ -99,6 +99,7 @@ partial class Volt {
    var bar=FindWindow("Shell_TrayWnd",null);
    var tray=FindWindowEx(bar,IntPtr.Zero,"TrayNotifyWnd",null);
    Rect r,t;
+   if(bar!=oldBar){oldBar=bar;last="";CancelPreview();host.idle.Visible=true;}
    if(items.Count==0||bar==IntPtr.Zero||!IsWindowVisible(bar)||!GetWindowRect(bar,out r)){Hide();return;}
    var screen=Screen.FromHandle(bar).Bounds;var fg=GetForegroundWindow();
    if(cfg.HideFull&&CoversScreen(fg,bar,screen)){Hide();return;}
@@ -129,7 +130,7 @@ partial class Volt {
     actual=new Rectangle(x,top,w,h);last=key;
     if(host.idle.Visible)host.idle.Visible=false;
    }
-   ripple.Enabled=cfg.Motion!=0&&cfg.FxBar&&!cfg.NoWidgetBase;
+   ripple.Enabled=!cfg.SafeTray&&cfg.Motion!=0&&cfg.FxBar&&!cfg.NoWidgetBase;
    EnsureAbove(bar);
 
   }
@@ -149,7 +150,7 @@ partial class Volt {
     using(var brush=new SolidBrush(cfg.AutoText?(light?Color.Black:Color.White):cfg.Get(1)))
     using(var sf=new StringFormat(StringFormat.GenericTypographic){LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap}){
      for(int i=0;i<list.Count;i++){
-      var d=list[i];int x=i*width;
+      var d=list[i];int x=i*width;cfg.AccentTile(g,d,x,width,h);
       if(i==hover&&!cfg.NoWidgetBase)Fill(g,Color.FromArgb(28,brush.Color),x+2,2,width-4,h-4,cfg.Glass?cfg.Round*s:7*s);
       if(cfg.Separators&&i>0)using(var line=new Pen(Color.FromArgb(68,brush.Color),1))g.DrawLine(line,x,h*.26f,x,h*.74f);
       if(d.Kind=="volt"){Symbol(g,"@\uE945",brush.Color,x+width/2f,h/2f,20*h/36f);continue;}
@@ -163,7 +164,7 @@ partial class Volt {
        if(d.Level>0)using(var arc=new Pen(tint,2.4f*s){StartCap=LineCap.Round,EndCap=LineCap.Round})g.DrawArc(arc,cx-14*s,h/2f-14*s,28*s,28*s,-90,3.6f*d.Level);
       }
       Symbol(g,d.Kind,brush.Color,cx,h/2f,(rings?16:19)*s);
-      if(cfg.ShowPercent)using(var number=new SolidBrush(colors||d.Charging?tint:brush.Color))g.DrawString(txt,font,number,new PointF(origin+iw,h/2f),sf);
+      if(cfg.ShowPercent)using(var number=new SolidBrush(colors||d.Charging||cfg.Personal(d)!=null?tint:brush.Color))g.DrawString(txt,font,number,new PointF(origin+iw,h/2f),sf);
       if(links)Symbol(g,(d.Link??"").ToLowerInvariant().Contains("bluetooth")?"@\uE702":(d.Link??"").Contains("USB")?"@\uE88E":"@\uE701",Color.FromArgb(175,brush.Color),x+width-(10+cfg.Gap/2)*s,h/2f,12*s);
       if(d.Charging)Symbol(g,"@\uE945",tint,cx+7*s,h/2f+8*s,10*s);     }
     }

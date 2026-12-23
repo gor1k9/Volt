@@ -75,6 +75,11 @@ class History {
   if(rate<=0||rate*span<1.5||Data[first].Level-last.Level<1)return -1;
   return estimate=last.Level/rate;
  }
+ public string Summary(){
+  double m=Minutes();
+  if(m<=0||Data.Count==0)return Estimate();
+  return Estimate()+"  ·  "+(Data.Last().Level*60/m).ToString("0.##")+" %/ч";
+ }
  public string Estimate(){
   if(Data.Count>0&&Data.Last().Power)return Data.Last().Level==100?"Полностью заряжено":"Идёт зарядка";
   double m=Minutes();

@@ -72,8 +72,24 @@ fn to_json(list: &[DeviceStatus]) -> String {
 fn main() {
     // English texts ("2.4 GHz receiver", "Low"...) whatever the Windows language: Pitwall translates.
     batteryhub::i18n::set_language("en");
-    let mut rows=batteryhub::poll_all_devices();
     let args:Vec<_>=std::env::args().collect();
+    if args.get(1).map(String::as_str)==Some("--signal") {
+        let mut values = Vec::new();
+        if batteryhub::ble::ensure_watcher() {
+            std::thread::sleep(std::time::Duration::from_millis(1050));
+            for id in args.iter().skip(2).take(24) {
+                if let Ok(addr) = u64::from_str_radix(id,16) {
+                    if let Some(db) = batteryhub::ble::signal(addr) {
+                        values.push(format!("{{\"key\":\"DEV_{addr:012X}\",\"slot\":{db}}}"));
+                    }
+                }
+            }
+            batteryhub::ble::stop_watcher();
+        }
+        println!("[{}]",values.join(","));
+        return;
+    }
+    let mut rows=batteryhub::poll_all_devices();
     if args.len()>1{
         if adjust(&rows,&args).is_none(){std::process::exit(2);}
         rows=batteryhub::poll_all_devices();

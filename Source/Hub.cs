@@ -12,18 +12,32 @@ partial class Reader{
   public string detail{get;set;}public string level{get;set;}public int percent{get;set;}public bool charging{get;set;}
   public bool connected{get;set;}public bool asleep{get;set;}public long? measuredAt{get;set;}
  }
+ public static volatile string HubStatus;
  static List<Row> ReadHub(string args=""){
   var path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"batteryhub-json.exe");
+  if(args=="")HubStatus="модуль недоступен";
   if(!File.Exists(path))return null;
   try{
    using(var p=new Process()){
     p.StartInfo=new ProcessStartInfo(path,args){WorkingDirectory=Path.GetDirectoryName(path),UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,StandardOutputEncoding=Encoding.UTF8};
     p.Start();var result=p.StandardOutput.ReadToEndAsync();
-    if(!p.WaitForExit(args==""?8500:21000)){p.Kill();return null;}
+    if(!p.WaitForExit(args==""?8500:21000)){p.Kill();if(args=="")HubStatus="тайм-аут";return null;}
     if(p.ExitCode!=0||!result.Wait(1000))return null;
-    return new JavaScriptSerializer().Deserialize<List<Row>>(result.Result);
+    var rows=new JavaScriptSerializer().Deserialize<List<Row>>(result.Result);if(args=="")HubStatus="ответ получен";return rows;
    }
   }catch(Exception){return null;}
+ }
+ public static volatile bool Signals;
+ static void ReadSignals(List<Device> devices){
+  if(!Signals)return;
+  var matches=devices.Where(x=>x.Online&&System.Text.RegularExpressions.Regex.IsMatch(x.Id??"",@"\ADEV_[A-F0-9]{12}\z")).Take(24).ToList();
+  if(matches.Count==0)return;
+  var result=ReadHub("--signal "+string.Join(" ",matches.Select(x=>x.Id.Substring(4))));
+  if(result==null)return;
+  foreach(var d in matches){
+   var row=result.FirstOrDefault(x=>x.key==d.Id);
+   if(row!=null&&row.slot<0&&row.slot>=-127)d.Rssi=row.slot;
+  }
  }
  static string HubKind(Row row){
   string n=row.name.ToLowerInvariant();

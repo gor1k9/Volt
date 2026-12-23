@@ -38,7 +38,7 @@ public partial class Look {
  public static Look Parse(string data){
    var a=new JavaScriptSerializer().Deserialize<Look>(data);
    if(a.Paint.Length!=6||a.Paint.Any(x=>!System.Text.RegularExpressions.Regex.IsMatch(x,"^[0-9a-fA-F]{6}$"))||a.Order.Length!=4||!"TBIG".All(x=>a.Order.Contains(x))||a.Hidden==null||a.Disabled==null)throw new FormatException();
-   a.ValidateDesign();a.CheckEffects();if(a.Excluded==null)a.Excluded=new List<string>();
+   a.ValidateFrost();a.ValidateDesign();a.CheckEffects();if(a.Excluded==null)a.Excluded=new List<string>();
    a.Material=Limit(a.Material,2,3);
    if(a.Ice==null||!System.Text.RegularExpressions.Regex.IsMatch(a.Ice,"^[0-9a-fA-F]{6}$"))a.Ice="8BCBFF";
    a.EditorClear=Limit(a.EditorClear,0,90);a.CardClear=Limit(a.CardClear,0,90);a.WidgetClear=Limit(a.WidgetClear,0,100);a.TileClear=Limit(a.TileClear,0,100);
@@ -69,7 +69,7 @@ public partial class Look {
  public Color Get(int i){return ColorTranslator.FromHtml("#"+Paint[i]);}
  public bool Has(char k){return !Hidden.Contains(k);}
  public bool Allows(string k){return !Disabled.Split(',').Contains(k);}
- public int Block(char k){return !Has(k)?0:k=='G'?176:k=='B'?(Shape==5?74:26):31;}
+ public int Block(char k){return !Has(k)?0:k=='G'?176:k=='B'?(Shape>=5?74:26):31;}
  public int Height(){return 118+Order.Sum(k=>Block(k));}
  public int GraphShift(){return 108+Order.TakeWhile(k=>k!='G').Sum(k=>Block(k))-198;}
  public Color Power(int n,bool charging){return Get(charging?5:n<=Threshold?4:n<=Threshold*2?3:2);}
@@ -79,7 +79,7 @@ partial class Volt{
  DateTime applied;
  void Assign(Look a){
   timer.Interval=a.Seconds*1000;cfg=a;night=a.Get(0).GetBrightness()<.5;range=a.Period;
-  rings=a.Rings;links=a.Links;showUsb=a.Usb;flyby=a.CardHover;colors=a.Colors;
+  rings=a.Rings;links=a.Links;showUsb=a.Usb;flyby=a.CardHover&&!a.SafeTray;colors=a.Colors;
   snowClock.Enabled=a.AnimateCard()&&Visible;FitCard();PaintCard();
  }
 
@@ -103,7 +103,7 @@ partial class Volt{
   var old=menu;SetupMenu();idle.ContextMenuStrip=menu;old.Dispose();strip.Sync();strip.RefreshStyle();
  }
  void Persist(){
-  cfg.Colors=colors;cfg.Rings=rings;cfg.Links=links;cfg.Usb=showUsb;cfg.CardHover=flyby;cfg.Period=range;
+  cfg.Colors=colors;cfg.Rings=rings;cfg.Links=links;cfg.Usb=showUsb;if(!cfg.SafeTray)cfg.CardHover=flyby;cfg.Period=range;
   try{cfg.Save();}catch(Exception e){MessageBox.Show(e.Message,"Volt");}
  }
  static int WidgetWidth(){return ((cfg.ShowPercent?(rings?98:87):40)+(links?18:0)+cfg.Gap)*cfg.Zoom/100;}

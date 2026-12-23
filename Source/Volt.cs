@@ -36,12 +36,12 @@ partial class Volt:Form {
    else if(++outside>=2)Hide();
   };
   Assign(cfg);applied=File.GetLastWriteTimeUtc(Look.FileName);if(preview)return;SetupMenu();idle=new NotifyIcon{Icon=Badge("volt",0,false,Light()),Text="Volt • Нет показаний заряда",ContextMenuStrip=menu};idle.MouseClick+=(s,e)=>{if(e.Button==MouseButtons.Left)Open("");};strip=new Strip(this);
-  Deactivate+=delegate{Hide();};
+  alertClock.Tick+=delegate{alertClock.Stop();warning.Visible=false;};Deactivate+=delegate{Hide();};
   timer.Tick+=delegate{Poll();};
   FormClosing+=(s,e)=>{if(e.CloseReason==CloseReason.UserClosing||e.CloseReason==CloseReason.TaskManagerClosing){e.Cancel=true;Hide();}};
  }
  void Stop(){
-  timer.Stop();timer.Dispose();idle.Visible=false;idle.Icon.Dispose();idle.Dispose();strip.Dispose();Hide();Application.ExitThread();
+  stopping=true;alertClock.Stop();warning.Visible=false;timer.Stop();timer.Dispose();idle.Visible=false;idle.Icon.Dispose();idle.Dispose();strip.Dispose();Hide();Application.ExitThread();
  }
  void Open(string id){
   dismiss.Stop();floating=false;selected=id;hover=-1;FitCard();
@@ -66,25 +66,25 @@ partial class Volt:Form {
   keep.AddRange(data);return keep;
  }
  async void Poll(){
-  if(busy||IsDisposed)return;rescan=false;busy=true;
+  if(busy||gameBusy||stopping||IsDisposed)return;rescan=false;busy=true;
   try{
    var data=await Task.Run(()=>Read());
-   if(IsDisposed)return;
-   strip.UpdateReadings(data.ToList(),false);
+   if(IsDisposed||stopping)return;
+   AdjustInterval(data);strip.UpdateReadings(data.ToList(),false);
    devices=Stable(data);failed=false;if(Current()==null||!misses.ContainsKey(Current().Id))updated=DateTime.UtcNow;
    foreach(var d in devices.Where(x=>x.Level>=0&&!misses.ContainsKey(x.Id))){
     if(!logs.ContainsKey(d.Id))logs[d.Id]=new History(d.Id);
-    logs[d.Id].Add(DateTime.UtcNow,d.Level,d.Charging);
+    logs[d.Id].Add(DateTime.UtcNow,d.Level,d.Charging);Low(d);
    }
-  }catch{failed=true;if(!IsDisposed)strip.ClearReadings();}
-  finally{busy=false;if(!IsDisposed){SyncIcons();if(Visible)PaintCard();}}
+  }catch(Exception ex){TraceFault("Опрос",ex);failed=true;if(!IsDisposed)strip.ClearReadings();}
+  finally{busy=false;if(!IsDisposed&&!stopping){SyncIcons();if(Visible)PaintCard();}}
  }
  void SyncIcons(){FitCard();strip.Sync();} void ShowMouseGuide(){
   try{Hide();System.Diagnostics.Process.Start(Path.Combine(Application.StartupPath,"VoltStudio.exe"),"--mouse");}
   catch(Exception e){MessageBox.Show(e.Message,"Volt");}
  }
  void SetupMenu(){
-  menu=new ContextMenuStrip();menu.Items.Add("Настройки интерфейса…",null,delegate{try{System.Diagnostics.Process.Start(Path.Combine(Application.StartupPath,"VoltStudio.exe"));}catch(Exception e){MessageBox.Show(e.Message,"Volt");}});Appearance();
+  menu=new ContextMenuStrip();menu.Items.Add("Настройки интерфейса…",null,delegate{try{System.Diagnostics.Process.Start(Path.Combine(Application.StartupPath,"VoltStudio.exe"));}catch(Exception e){MessageBox.Show(e.Message,"Volt");}});Appearance();SuiteMenu();
   menu.Items.Add("Проверка заряда мыши…",null,delegate{ShowMouseGuide();});
   menu.Items.Add("Обновить",null,delegate{Poll();});
   menu.Items.Add("Сменить тему",null,delegate{cfg.Paint=Look.Palettes[night?1:0].Split(' ');Assign(cfg);Persist();});
@@ -123,7 +123,7 @@ partial class Volt:Form {
  readonly Timer dismiss=new Timer{Interval=75};
  int outside;
  protected override CreateParams CreateParams{get{var c=base.CreateParams;c.ExStyle|=0x80000|0x80;return c;}}
- protected override void Dispose(bool disposing){if(disposing){if(chooser!=null)chooser.Dispose();snowClock.Dispose();dismiss.Dispose();frost.Dispose();}base.Dispose(disposing);}
+ protected override void Dispose(bool disposing){if(disposing){alertClock.Dispose();warning.Dispose();if(chooser!=null)chooser.Dispose();snowClock.Dispose();dismiss.Dispose();frost.Dispose();}base.Dispose(disposing);}
  protected override void OnVisibleChanged(EventArgs e){
   base.OnVisibleChanged(e);
   snowClock.Enabled=Visible&&cfg.AnimateCard();
@@ -146,6 +146,7 @@ partial class Volt:Form {
   }
   g.ScaleTransform(scale,scale);
   g.SmoothingMode=SmoothingMode.AntiAlias;g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
+  if(!cfg.NoCardBase)cfg.SkyLight(g,376,Height/scale);
   if(cfg.Winter&&!cfg.NoCardBase)Flurry.Draw(g,376,Height/scale,38,cfg.Radius);
   if(cfg.Border&&!cfg.NoCardBase)using(var pen=new Pen(cfg.Winter?C("99DCFF"):night?C("333437"):C("DADDDD"),1.4f))using(var shape=Box(1,1,374,Height/scale-2,cfg.Radius))g.DrawPath(pen,shape);
   var d=Current();
@@ -170,9 +171,9 @@ partial class Volt:Form {
   int y=108;
   foreach(char part in cfg.Order){
    if(!cfg.Has(part))continue;
-   if(part=='T')LabelAt(g,h.Estimate(),18,y,15,Sub,342);
+   if(part=='T')LabelAt(g,h.Summary(),18,y,14,Sub,342);
    if(part=='B')DrawMeter(g,d,y);
-   if(part=='I')LabelAt(g,(d.Link.StartsWith("2,4")?"Приёмник 2,4 ГГц":d.Link)+(d.Detail==null?"":"  ·  "+d.Detail),18,y,15,Sub,339);
+   if(part=='I')LabelAt(g,(d.Link.StartsWith("2,4")?"Приёмник 2,4 ГГц":d.Link)+d.SignalText+(d.Detail==null?"":"  ·  "+d.Detail),18,y,15,Sub,339);
    if(part=='G'){var st=g.Save();g.TranslateTransform(0,y-198);Graph(g,h,d);g.Restore(st);}
    y+=cfg.Block(part);
   }
@@ -247,11 +248,11 @@ partial class Volt:Form {
   if(args.Contains("--uninstall")){RemoveInstall();return;} if(args.Contains("--preview")){using(var preview=new Volt(true))preview.Preview();return;}
   bool first;
   using(var signal=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,"Local\\VoltTrayShowV4",out first)){
-   if(!first){if(args.Contains("--open")||!Look.Windows10)signal.Set();return;}
+   if(!first){if(args.Contains("--open")||!Look.Windows10&&!cfg.SafeTray)signal.Set();return;}
    using(var f=new Volt(false)){
     var handle=f.Handle;
     var watch=System.Threading.ThreadPool.RegisterWaitForSingleObject(signal,(s,t)=>{if(f.IsHandleCreated&&!f.IsDisposed)f.BeginInvoke((Action)(()=>f.Open("")));},null,-1,false);
-    f.BeginInvoke((Action)(()=>{f.timer.Start();f.strip.Sync();if(args.Contains("--open"))f.Open("");else f.Poll();}));
+    f.BeginInvoke((Action)(()=>{f.CheckVersion(false);f.timer.Start();f.strip.Sync();if(args.Contains("--open"))f.Open("");else f.Poll();}));
     using(var quit=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,"Local\\VoltTrayQuitV4")){var end=System.Threading.ThreadPool.RegisterWaitForSingleObject(quit,(s,t)=>f.BeginInvoke((Action)f.Stop),null,-1,true);Application.Run();end.Unregister(null);}watch.Unregister(null);
    }
   }

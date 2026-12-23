@@ -30,7 +30,7 @@ partial class Volt{
  }
  static Color Tint(Device d,bool light){
   if(d.Level<0)return light?C("50555D"):C("BBC0C8");
-  Color c=cfg.Power(d.Level,d.Charging);
+  Color c=cfg.DeviceInk(d);
   if(light&&c.GetBrightness()>.53f)c=Mix(c,Color.Black,36);
   return c;
  }
@@ -57,7 +57,7 @@ partial class Volt{
   style.DropDownItems.Add(Toggle("Показывать устройства без заряда",showUsb,v=>{showUsb=v;strip.Sync();}));style.DropDownItems.Add(Toggle("Цвет по уровню заряда",colors,v=>colors=v));
   style.DropDownItems.Add(Toggle("Кольцо вокруг значка",rings,v=>{rings=v;if(!v)cfg.ShowPercent=true;}));
   style.DropDownItems.Add(Toggle("Тип подключения",links,v=>links=v));
-  style.DropDownItems.Add(Toggle("Карточка при наведении",flyby,v=>flyby=v));
+  style.DropDownItems.Add(Toggle("Карточка при наведении",flyby,v=>flyby=v&&!cfg.SafeTray));
   style.DropDownItems.Add(Toggle("Без подложки на панели",cfg.NoWidgetBase,v=>cfg.NoWidgetBase=v));
   menu.Items.Add(style);
   var tools=new ToolStripMenuItem("Виджеты панели задач");
@@ -74,7 +74,7 @@ partial class Volt{
  bool floating;
  protected override bool ShowWithoutActivation{get{return floating;}}
  void Peek(string id){
-  if(menu.Visible||(Visible&&!floating))return;
+  if(cfg.SafeTray||Quiet||menu.Visible||(Visible&&!floating))return;
   floating=true;selected=id;hover=-1;FitCard();
   var pt=Cursor.Position;var a=Screen.FromPoint(pt).WorkingArea;
   Location=new Point(Math.Max(a.Left+4,Math.Min(pt.X-Width/2,a.Right-Width-10)),pt.Y<a.Top+Height?Math.Max(a.Top,pt.Y+20):Math.Min(a.Bottom-Height-8,pt.Y-Height-12));

@@ -10,7 +10,7 @@ public partial class Look{
  public Color UiColor(int i){return ColorTranslator.FromHtml("#"+Ui[i]);}
  void ValidateDesign(){
   if(Ui==null||Ui.Length!=7||Ui.Any(c=>c==null||!System.Text.RegularExpressions.Regex.IsMatch(c,"^[0-9a-fA-F]{6}$")))Ui=new Look().Ui;
-  Shape=Limit(Shape,0,5);Length=Limit(Length,30,100);Align=Limit(Align,0,2);
+  Shape=Limit(Shape,0,6);Length=Limit(Length,30,100);Align=Limit(Align,0,2);
   Digits=Limit(Digits,0,2);Steps=Limit(Steps,3,36);Spacing=Limit(Spacing,0,8);
   if(Shape==0&&Segments)Shape=1;Segments=Shape==1;
  }
@@ -49,7 +49,7 @@ partial class Volt{
    float w=g.MeasureString(d.Percent,font).Width;
    if(w>196){size*=196/w;w=196;}
    float x=15+(346-w)*cfg.Digits/2;
-   Color color=cfg.AccentNumber&&d.Level>=0?cfg.Power(d.Level,d.Charging):cfg.Winter&&night?cfg.UiColor(4):Ink;
+   Color color=cfg.AccentNumber&&d.Level>=0?cfg.DeviceInk(d):cfg.Winter&&night?cfg.UiColor(4):Ink;
    LabelAt(g,d.Percent,x,48+(42-size)/2,size,color,w+6);
    if(!cfg.Stamp&&!misses.ContainsKey(d.Id))return;
    string stamp=misses.ContainsKey(d.Id)?"нет ответа":(DateTime.UtcNow-updated).TotalSeconds<60?"только что":updated.ToLocalTime().ToString("HH:mm");
@@ -62,13 +62,14 @@ partial class Volt{
   float width=336*cfg.Length/100f,th=cfg.BarSize;
   float x=20+(336-width)*cfg.Align/2f,cy=y+10;
   var rail=cfg.CustomRail?cfg.UiColor(3):Mix(cfg.Get(0),Ink,13);
-  var color=cfg.Power(d.Level,d.Charging);
+  var color=cfg.DeviceInk(d);
+  if(cfg.DrawPersonal(g,d,y,rail))return;
   if(shape==5){
    float diam=36+cfg.Length*.19f,center=28+diam/2+(320-diam)*cfg.Align/2f;
    var rect=new RectangleF(center-diam/2,y+36-diam/2,diam,diam);
    float pen=Math.Min(th,16);
    using(var b=new Pen(rail,pen))g.DrawEllipse(b,rect);
-   using(Brush tint=cfg.FxMeter?(Brush)Prism.BrushFor(cfg,rect,255):new SolidBrush(color))
+   using(Brush tint=cfg.MeterBrush(d,rect,false))
    using(var b=new Pen(tint,pen){StartCap=LineCap.Round,EndCap=LineCap.Round})
     if(d.Level>0)g.DrawArc(b,rect,-90,(cfg.Reverse?-1:1)*3.6f*d.Level);
    Symbol(g,d.Charging?"@\uE945":d.Kind,Ink,center,y+36,20);return;
@@ -90,7 +91,7 @@ partial class Volt{
     float end=index*pitch+(progress-index)*bw;
     if(shape==2){float dot=Math.Min(th,bw);end=index*pitch+(bw-dot)/2+(progress-index)*dot;}
     g.SetClip(new RectangleF(-1,-12,end+1,24),CombineMode.Intersect);
-    using(Brush b=cfg.FxMeter?(Brush)Prism.BrushFor(cfg,new RectangleF(0,-th/2,Math.Max(1,end),th),255):cfg.Gradient?(Brush)new LinearGradientBrush(new PointF(0,0),new PointF(Math.Max(1,end),0),cfg.UiColor(4),color):new SolidBrush(color))g.FillPath(b,path);
+    using(Brush b=cfg.MeterBrush(d,new RectangleF(0,-th/2,Math.Max(1,end),th),false))g.FillPath(b,path);
    }
   }
   g.Restore(s);
@@ -117,6 +118,7 @@ partial class Studio{
    skyKey=key;
   }
   g.DrawImage(sky,new Rectangle(0,0,948,666));
+  a.SkyLight(g,948,666);
   if(a.Winter)Flurry.Draw(g,948,666,136,0);
  }
  void Choice(string[] labels,int y,int selected,Action<int> set){
@@ -125,11 +127,12 @@ partial class Studio{
  }
  void MeterPage(){
   TextAt("Форма индикатора",32,151,19,bright,true);
+  Button("Вертикаль",217,146,122,35,()=>{a.Shape=6;a.Hidden=a.Hidden.Replace("B","");a.Segments=false;Changed();},a.Shape==6);
   Button("К стилю",346,146,104,35,()=>{tab=4;Invalidate();});
   for(int j=0;j<6;j++){
    int i=j;Button(new[]{"Линия","Сегменты","Точки","Полоса","Деления","Кольцо"}[i],32+i%3*142,192+i/3*42,134,35,()=>{a.Shape=i;a.Hidden=a.Hidden.Replace("B","");a.Segments=i==1;Changed();},a.Shape==i);
   }
-  Step(a.Shape==5?"Диаметр кольца":"Длина индикатора",281,a.Length,30,100,5,v=>a.Length=v,"%");
+  Step(a.Shape==5?"Диаметр кольца":a.Shape==6?"Высота":"Длина индикатора",281,a.Length,30,100,5,v=>a.Length=v,"%");
   Step("Толщина",324,a.BarSize,4,16,1,v=>a.BarSize=v," пкс");
   if(a.Shape==1||a.Shape==2||a.Shape==4){
    Step("Количество",367,a.Steps,3,36,1,v=>a.Steps=v,"");

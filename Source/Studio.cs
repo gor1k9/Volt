@@ -141,7 +141,7 @@ partial class Studio:Form{
  }
  void Blocks(){
   TextAt("Состав карточки",32,155,21,bright,true);
-  TextAt("Включайте блоки и меняйте их порядок стрелками.",32,191,14,faint);
+  TextAt("Перетащите строку или используйте стрелки.",32,191,14,faint);
   string[] captions={"Оставшееся время","Полоска заряда","Подключение","График и прогноз"};
   for(int j=0;j<4;j++){
    int i=j,y=228+54*i;char key=a.Order[i];
@@ -156,7 +156,7 @@ partial class Studio:Form{
  }
  void Swap(int i,int j){var arr=a.Order.ToCharArray();var tmp=arr[i];arr[i]=arr[j];arr[j]=tmp;a.Order=new string(arr);focus=-1;Changed();}
  void Widgets(){
-  TextAt("Панель задач",32,155,21,bright,true);
+  Button("Frost · эффекты",32,149,204,36,()=>{tab=-3;Invalidate();});
   Button("+ Управление",245,149,205,36,()=>{tab=-2;Invalidate();},true);
   Check("Цвет процентов по уровню заряда",32,202,418,a.Colors,()=>a.Colors=!a.Colors);
   Check("Кольцо заряда вокруг значка",32,252,418,a.Rings,()=>{a.Rings=!a.Rings;if(!a.Rings)a.ShowPercent=true;});
@@ -342,7 +342,7 @@ partial class Studio:Form{
  }
  void PaintStudio(Graphics graph){
   zones.Clear();g=graph;SetTheme();
-  frames.Enabled=Visible&&(a.Winter||tab==12||a.Moving()||tab==-1&&a.Motion!=0);
+  frames.Enabled=Visible&&(a.Atmosphere!=0||a.Winter||tab==12||a.Moving()||tab==-1&&a.Motion!=0);
   bool active=a.Glass&&surface.Enabled;
   g.Clear(active?Color.FromArgb(255*(100-a.EditorClear)/100,canvas):canvas);
   g.SmoothingMode=SmoothingMode.AntiAlias;g.TextRenderingHint=a.Glass?TextRenderingHint.AntiAliasGridFit:TextRenderingHint.ClearTypeGridFit;
@@ -351,7 +351,7 @@ partial class Studio:Form{
   if(a.FxStudio)using(var wash=Frost.Path(0,0,948,666,3))Prism.Wash(g,a,wash,a.Intensity);
   Box(32,23,39,39,accent,12);
   using(var pen=new Pen(canvas,3){LineJoin=LineJoin.Round})g.DrawPolygon(pen,new[]{new Point(54,30),new Point(43,44),new Point(51,44),new Point(48,55),new Point(61,40),new Point(53,40)});
-  TextAt("Volt Studio",83,23,25,bright,true);
+  TextAt("Volt  ·  Frost",83,23,23,bright,true);
   Button("Управление",247,24,137,36,OpenControls,tab>=11);
   Button("Стекло",396,24,99,36,()=>{tab=8;focus=hover=-1;Invalidate();},tab==8);
   Button("Проверка заряда",507,24,154,36,MouseGuide,tab==6);
@@ -359,7 +359,7 @@ partial class Studio:Form{
   Button("❄ Снег",839,24,81,36,()=>{a.Winter=!a.Winter;Changed();},a.Winter);
   for(int j=0;j<8;j++){int i=j;Button(new[]{"Цвета","Карточка","Виджеты","Устройства","Стиль","Панель","Поведение","Профили"}[j],32+112*i,85,104,40,()=>{tab=i;focus=-1;Invalidate();},tab==j||(j==4&&(tab==9||tab==-1))||(j==2&&tab==-2)||(j==0&&tab==10));}
 
-  if(tab==-1)FxPage();else if(tab==-2)QuickPage();else if(tab==0)Palette();else if(tab==1)Blocks();else if(tab==2)Widgets();else if(tab==3)Devices();else if(tab==4)Details();else if(tab==5)BarOptions();else if(tab==6)Motion();else if(tab==7)Profiles();else if(tab==9)MeterPage();else if(tab==10)ThemePage();else if(tab>=11)DevicesLeft();else GlassPage();
+  if(tab==-3)FrostPage();else if(tab==-1)FxPage();else if(tab==-2)QuickPage();else if(tab==0)Palette();else if(tab==1)Blocks();else if(tab==2)Widgets();else if(tab==3)Devices();else if(tab==4)Details();else if(tab==5)BarOptions();else if(tab==6)Motion();else if(tab==7)Profiles();else if(tab==9)MeterPage();else if(tab==10)ThemePage();else if(tab>=11)DevicesLeft();else GlassPage();
   if(tab==6)PowerPage();else if(tab==11)GearRight();else if(tab>=12)MediaPage();else Preview();
   using(var pen=new Pen(stroke))g.DrawLine(pen,32,608,916,608);
   TextAt(tab>=11?"Настройки мыши записываются отдельно. «Применить» сохраняет тему.":note==""?"Изменения вступят в силу после применения.":note,32,628,14,modified?faint:accent);
@@ -369,18 +369,25 @@ partial class Studio:Form{
  }
  protected override void OnPaint(PaintEventArgs e){surface.Paint(e,ClientSize,PaintStudio);}
  int At(MouseEventArgs e){return zones.FindIndex(z=>z.Box.Contains((int)(e.X/zoom),(int)(e.Y/zoom)));}
- protected override void OnMouseMove(MouseEventArgs e){HoverAt(At(e));}
+ protected override void OnMouseMove(MouseEventArgs e){DragHint(e);HoverAt(At(e));}
  protected override void OnMouseLeave(EventArgs e){HoverAt(-1);}
  int pressed=-1;
  protected override void OnMouseDown(MouseEventArgs e){
   if(e.Button!=MouseButtons.Left)return;
   Update();
-  pressed=At(e);HoverAt(pressed);
+  dragRow=RowAt(e);pressed=At(e);HoverAt(pressed);
  }
- protected override void OnDeactivate(EventArgs e){pressed=-1;base.OnDeactivate(e);}
+ protected override void OnDeactivate(EventArgs e){EndDrag();pressed=-1;base.OnDeactivate(e);}
  protected override void OnMouseUp(MouseEventArgs e){
   if(e.Button!=MouseButtons.Left)return;
   int i=pressed;pressed=-1;
+  int from=dragRow,to=RowAt(e);EndDrag();
+  if(from>=0&&to>=0&&from!=to){
+   if(tab==1)a.Order=Reorder(a.Order,from,to);
+   else if(onBar)a.BarTools=Reorder(a.BarTools,from,to);
+   else a.Tools=Reorder(a.Tools,from,to);
+   focus=-1;Changed();return;
+  }
   if(i<0||At(e)!=i)return;
   focus=-1;
   zones[i].Do();
@@ -400,7 +407,7 @@ partial class Studio:Form{
    if(legacy.UseHover(true)||!legacy.UseHover(false))throw new Exception("Legacy hover defaults");
    legacy.HoverWin10=true;
    if(!legacy.UseHover(true))throw new Exception("Windows 10 hover opt-in");
-   Volt.CheckPopupPolicy();
+   Volt.CheckPopupPolicy();Volt.CheckFrost();if(Reorder("DHM",0,2)!="HMD")throw new Exception("Drag");
    using(var f=new Studio(true)){
     for(int i=0;i<8;i++){f.tab=i;f.example=i%5;f.dirty=true;if(i==4){f.a.Segments=true;f.a.Grid=true;f.a.AccentNumber=true;}if(i==5){f.a.Rings=true;f.a.Separators=true;f.a.Strong=true;}using(var b=new Bitmap(948,666))using(var g=Graphics.FromImage(b)){f.PaintStudio(g);b.Save("Studio"+i+".png");}}
     f.tab=8;f.example=0;f.dirty=true;

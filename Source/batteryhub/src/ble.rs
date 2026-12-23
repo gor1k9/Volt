@@ -104,11 +104,22 @@ pub fn received_count() -> usize {
     RECEIVED.load(Ordering::Relaxed)
 }
 
+// Volt: short-lived, passive signal readings. Do not persist nearby addresses.
+static SIGNALS: OnceLock<Mutex<HashMap<u64, i32>>> = OnceLock::new();
+pub fn signal(addr: u64) -> Option<i32> {
+    SIGNALS.get()?.lock().ok()?.get(&addr).copied()
+}
+
 fn on_received(args: &BluetoothLEAdvertisementReceivedEventArgs) -> windows::core::Result<()> {
     RECEIVED.fetch_add(1, Ordering::Relaxed);
     let adv = args.Advertisement()?;
     let addr = args.BluetoothAddress()?;
     let rssi = args.RawSignalStrengthInDBm()? as i32;
+    if let Ok(mut map) = SIGNALS.get_or_init(Default::default).lock() {
+        if map.len() < MAX_ADDRESSES && (-127..0).contains(&rssi) {
+            map.insert(addr, rssi);
+        }
+    }
 
     let mdata = adv.GetManufacturerDataByCompanyId(0x004C)?;
     for i in 0..mdata.Size()? {

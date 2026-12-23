@@ -7,7 +7,8 @@ using Microsoft.Win32.SafeHandles;
 class Device {
  public Reader.Row Source;
  public string Name,Kind,Link,Id,Detail;
- public int Level=-1;
+ public int Level=-1,Rssi;
+ public string SignalText{get{return Rssi<0?"  ·  "+Rssi+" дБм":"";}}
  public bool Charging,Online,Approx; public string Percent {get{return Level<0?"—":(Approx?"≈":"")+Level+"%";}}
  public override string ToString(){return Name+" "+Kind+" "+Link+" "+Online+" "+Level+" "+Charging;}
 }
@@ -71,6 +72,10 @@ partial class Reader {
  }
  static string Kind(string name){
   string s=name.ToLowerInvariant();
+  if(s.Contains("watch")||s.Contains("band ")||s.Contains("часы"))return "watch";
+  if(s.Contains("stylus")||s.Contains("s pen")||s.Contains("стилус"))return "pen";
+  if(s.Contains("buds")||s.Contains("earphones")||s.Contains("airpods")&&!s.Contains("max"))return "buds";
+  if(s.Contains("g435")||s.Contains("wh-")||s.Contains("cloud ii"))return "audio";
   if(s.Contains("mouse")||s.Contains("мыш"))return "mouse";
   if(s.Contains("keyboard")||s.Contains("клав"))return "keyboard";
   if(s.Contains("dualsense")||s.Contains("xbox")||s.Contains("dualshock")||s.Contains("controller")||s.Contains("gamepad")||s.Contains("геймпад"))return "pad";
@@ -116,7 +121,7 @@ partial class Reader {
    d.Online|=active.Contains(addr)||Prop(node,"78c34fc8-104a-4aca-9ea4-524d52996e57",55).FirstOrDefault()!=0;
   }
   foreach(var pair in groups)if(levels.ContainsKey(pair.Key)){pair.Value.Level=levels[pair.Key];}
-  if(rows==null||!rows.Any(r=>r.key.StartsWith("ps:")&&r.connected&&r.percent>=0))Controllers(list,groups);if(rows==null||!rows.Any(r=>(r.key.StartsWith("xinput:")||r.key.StartsWith("xbox:"))&&r.kind=="gamepad"&&r.connected&&r.percent>=0))Xbox(list);if(rows!=null)Merge(list,rows);return list.OrderByDescending(x=>x.Online && x.Level>=0).ThenByDescending(x=>x.Online).ToList();
+  if(rows==null||!rows.Any(r=>r.key.StartsWith("ps:")&&r.connected&&r.percent>=0))Controllers(list,groups);if(rows==null||!rows.Any(r=>(r.key.StartsWith("xinput:")||r.key.StartsWith("xbox:"))&&r.kind=="gamepad"&&r.connected&&r.percent>=0))Xbox(list);if(rows!=null)Merge(list,rows);ReadSignals(list);return list.OrderByDescending(x=>x.Online && x.Level>=0).ThenByDescending(x=>x.Online).ToList();
  }
  
 }

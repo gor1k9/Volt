@@ -9,7 +9,7 @@ public partial class Look{
  public string[] Stops={"60EBD0","5B96FF","BC82FF"};
  public string Tools="";
  public bool Moving(){return Motion>0&&(FxCard||FxMeter||FxBar||FxStudio);}
- public bool AnimateCard(){return Winter||Motion>0&&(FxMeter||FxCard&&!NoCardBase);}
+ public bool AnimateCard(){return Atmosphere!=0||Winter||Motion>0&&(FxMeter||FxCard&&!NoCardBase);}
  public void CheckEffects(){
   Speed=Limit(Speed,5,100);Intensity=Limit(Intensity,5,100);Motion=Limit(Motion,0,3);
   if(Stops==null||Stops.Length!=3||Stops.Any(x=>x==null||!System.Text.RegularExpressions.Regex.IsMatch(x,"^[0-9A-Fa-f]{6}$")))Stops=new Look().Stops;
@@ -81,7 +81,7 @@ partial class Studio{
    if(on&&i>0)Button("↑",358,y,42,42,()=>ToolSwap(i,i-1));
    if(on&&i+1<value.Length)Button("↓",408,y,42,42,()=>ToolSwap(i,i+1));
   }
-  TextAt(onBar?"Нажмите на DPI или Гц на панели для выбора значения.":"Виджеты появятся внизу карточки после применения.",32,500,14,faint);
+  TextAt(onBar?"Перетаскивайте активные строки для смены порядка.":"Перетащите строку на другую для смены порядка.",32,500,14,faint);
   TextAt(onBar?"Прочерк означает, что мышь не передала данные.":"DPI и частота доступны для совместимых мышей.",32,527,14,faint);
   TextAt("Изменение профиля мыши требует подтверждения.",32,554,14,faint);
  }

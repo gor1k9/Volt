@@ -1,0 +1,355 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using System.Web.Script.Serialization;
+using System.Runtime.InteropServices;
+
+public partial class Look {
+ public bool SafeTray, SmartScan=true, Alerts=true, SilentPlay=true;
+ public int Atmosphere;
+ public Dictionary<string,string> Accents=new Dictionary<string,string>();
+ void ValidateFrost(){
+  Atmosphere=Limit(Atmosphere,0,3);
+  Accents=(Accents??new Dictionary<string,string>()).Where(x=>x.Key.Length<=256&&Regex.IsMatch(x.Value??"",@"\A[0-9a-fA-F]{6}(-[0-9a-fA-F]{6})?\z")).Take(128).ToDictionary(x=>x.Key,x=>x.Value);
+ }
+ internal string Personal(Device d){
+  string v;return d.Id!=null&&Accents.TryGetValue(d.Id,out v)?v:null;
+ }
+ internal Color DeviceInk(Device d){
+  string v=Personal(d);
+  return v==null||d.Charging||d.Level<=Threshold?Power(d.Level,d.Charging):ColorTranslator.FromHtml("#"+v.Substring(0,6));
+ }
+ internal void AccentTile(Graphics g,Device d,int x,int w,int h){
+  string v=Personal(d);if(v==null)return;
+  using(var b=new LinearGradientBrush(new Rectangle(x,0,w,h),ColorTranslator.FromHtml("#"+v.Substring(0,6)),ColorTranslator.FromHtml("#"+v.Substring(v.Length-6)),0f))
+   g.FillRectangle(b,x+6,h-3,w-12,2);
+ }
+ internal bool DrawPersonal(Graphics g,Device d,int y,Color rail){
+  if(Shape!=6)return false;
+  float h=24+Length*.36f,w=BarSize+4,x=22+(332-w)*Align/2,y0=y+(72-h)/2;
+  using(var p=Frost.Path(x,y0,w,h,w/2)){
+   using(var b=new SolidBrush(rail))g.FillPath(b,p);
+   if(d.Level>0){
+    float fill=h*d.Level/100f;
+    var state=g.Save();g.SetClip(p,CombineMode.Intersect);
+    using(var b=MeterBrush(d,new RectangleF(x,y0,w,h),true))g.FillRectangle(b,x,Reverse?y0:y0+h-fill,w,fill);
+    g.Restore(state);
+   }
+  }
+  return true;
+ }
+ internal Brush MeterBrush(Device d,RectangleF rect,bool vertical){
+  var c=DeviceInk(d);string v=Personal(d);
+  if(v!=null&&v.Length==13&&!d.Charging&&d.Level>Threshold)return new LinearGradientBrush(rect,c,ColorTranslator.FromHtml("#"+v.Substring(7)),vertical?90f:0f);
+  if(FxMeter)return Prism.BrushFor(this,rect,255);
+  if(Gradient&&Shape!=5)return new LinearGradientBrush(rect,UiColor(4),c,vertical?90f:0f);
+  return new SolidBrush(c);
+ }
+ internal void SkyLight(Graphics g,float w,float h){
+  if(Atmosphere==0||SystemInformation.HighContrast)return;
+  double t=(uint)Environment.TickCount*.00005*(Speed+10);
+  var state=g.Save();
+  using(var p=Frost.Path(0,0,w,h,Radius))g.SetClip(p,CombineMode.Intersect);
+  if(Atmosphere==2){
+   using(var b=new SolidBrush(Color.FromArgb(Math.Min(210,Intensity*2),GlassColor())))
+    for(int i=0;i<65;i++){
+     float r=1+i%4;
+     g.FillEllipse(b,(float)((i*103+10*Math.Sin(t*.4+i)+12)%w),h-(float)((i*71+t*(2+i%3))%h),r,r);
+    }
+  }else{
+   for(int i=0;i<3;i++){
+    using(var path=new GraphicsPath()){
+     float x=(float)(w*(.5+.42*Math.Sin(t*.16+i*2))),y=(float)(h*(.34+.24*Math.Cos(t*.22+i*4)));
+     path.AddEllipse(x-w*.61f,y-h*.38f,w*1.22f,h*.76f);
+     using(var b=new PathGradientBrush(path)){
+      var color=Atmosphere==1?Prism.Stop(this,i):GlassColor();
+      b.CenterColor=Color.FromArgb(Intensity,color);b.SurroundColors=new[]{Color.FromArgb(0,color)};g.FillPath(b,path);
+     }
+    }
+   }
+   if(Atmosphere==3)using(var pen=new Pen(Color.FromArgb(90,Color.White),1.3f))
+    g.DrawBezier(pen,0,h*.26f,w*.3f,h*(float)(.25+.15*Math.Sin(t*.3)),w*.7f,0,w,h*.19f);
+  }
+  g.Restore(state);
+ }
+}
+partial class Studio {
+ int dragRow=-1;
+ int RowAt(MouseEventArgs e){
+  int y=(int)(e.Y/zoom),x=(int)(e.X/zoom);
+  if(x<32||x>349)return -1;
+  if(tab==1&&y>=228&&y<444)return (y-228)/54;
+  if(tab==-2&&y>=207&&y<207+56*(onBar?a.BarTools:a.Tools).Length)return (y-207)/56;
+  return -1;
+ }
+ static string Reorder(string s,int i,int j){return s.Remove(i,1).Insert(j,s[i].ToString());}
+ void EndDrag(){dragRow=-1;Cursor=Cursors.Default;}
+ void DragHint(MouseEventArgs e){if(dragRow>=0)Cursor=RowAt(e)>=0?Cursors.SizeNS:Cursors.No;}
+ void FrostPage(){
+  TextAt("Frost  /  Фон и поведение",32,150,19,bright,true);
+  Button("Назад",355,146,95,36,()=>{tab=2;Invalidate();});
+  for(int j=0;j<4;j++){
+   int i=j;Button(new[]{"Без эффекта","Сияние","Частицы","Стекло"}[i],32+i%2*212,201+i/2*44,205,37,()=>{a.Atmosphere=i;Changed();},a.Atmosphere==i);
+  }
+  Step("Интенсивность",299,a.Intensity,5,100,5,v=>a.Intensity=v,"%");
+  Check("Совместимость · только клик, без анимации панели",32,351,418,a.SafeTray,()=>a.SafeTray=!a.SafeTray);
+  Check("Адаптивный интервал проверки батареи",32,404,418,a.SmartScan,()=>a.SmartScan=!a.SmartScan);
+  Check("Предупреждать о низком заряде",32,457,418,a.Alerts,()=>a.Alerts=!a.Alerts);
+  Check("Тихий режим в игре и на полном экране",32,510,418,a.SilentPlay,()=>a.SilentPlay=!a.SilentPlay);
+  TextAt("Цвет устройства и игры — правый клик на панели.",32,569,14,faint);
+ }
+}
+
+partial class Volt {
+ bool stopping,fullscreen,gameBusy,checking;
+ string game="",lastError="нет",status="Ожидание";
+ int unchanged,scans;
+ readonly HashSet<string> warned=new HashSet<string>();
+ readonly NotifyIcon warning=new NotifyIcon();
+ static readonly string localFile=Path.Combine(Look.Root,"frost-local.json");
+ // Hardware consent is never imported from a theme.
+ public class Rule {public string Exe,Port,Model;public int Dpi,Rate;}
+ public class LocalOptions {
+  public bool Signal,Updates;
+  public DateTime Checked;
+  public List<Rule> Games=new List<Rule>();
+ }
+ static LocalOptions ReadLocal(){
+  try{
+   var o=new JavaScriptSerializer().Deserialize<LocalOptions>(File.ReadAllText(localFile));
+   if(o!=null&&o.Games!=null&&o.Games.All(x=>x!=null&&!string.IsNullOrEmpty(x.Exe)&&!string.IsNullOrEmpty(x.Port)))return o;
+  }catch{}
+  return new LocalOptions();
+ }
+ readonly LocalOptions optionsLocal=ReadLocal();
+ void SaveLocal(){
+  try{
+   Directory.CreateDirectory(Look.Root);
+   string tmp=localFile+".tmp";File.WriteAllText(tmp,new JavaScriptSerializer().Serialize(optionsLocal));
+   if(File.Exists(localFile))File.Replace(tmp,localFile,null);else File.Move(tmp,localFile);
+  }catch(Exception ex){TraceFault("Сохранение",ex);MessageBox.Show("Не удалось сохранить настройки Frost.");}
+ }
+ bool Quiet{get{return cfg.SilentPlay&&(fullscreen||game.Length!=0);}}
+ void TraceFault(string source,Exception ex){
+  lastError=DateTime.Now.ToString("HH:mm")+"  "+source+" · "+ex.GetType().Name;
+ }
+ static int IntervalFor(int seconds,bool smart,int count,bool urgent){
+  return smart&&!urgent&&count>=3?Math.Min(120,seconds*(count>=8?4:2)):seconds;
+ }
+ void AdjustInterval(List<Device> next){
+  scans++;
+  bool same=next.Count==devices.Count&&next.All(x=>devices.Any(y=>x.Id==y.Id&&x.Level==y.Level&&x.Charging==y.Charging));
+  unchanged=same?Math.Min(10,unchanged+1):0;
+  timer.Interval=IntervalFor(cfg.Seconds,cfg.SmartScan,unchanged,next.Any(d=>d.Charging||d.Level>=0&&d.Level<=cfg.Threshold))*1000;
+ }
+ internal static bool ShouldWarn(HashSet<string> seen,Device d,int threshold,bool allow){
+  if(d.Charging||d.Level>=threshold+3)seen.Remove(d.Id);
+  return allow&&!d.Charging&&d.Level>=0&&d.Level<=threshold&&seen.Add(d.Id);
+ }
+ void Low(Device d){
+  if(!ShouldWarn(warned,d,cfg.Threshold,cfg.Alerts&&!Quiet))return;
+  try{
+   warning.Icon=idle.Icon;warning.Visible=true;
+   warning.ShowBalloonTip(7000,"Низкий заряд",d.Name+"  ·  "+d.Percent,ToolTipIcon.Warning);
+   alertClock.Stop();alertClock.Start();
+  }catch(Exception ex){TraceFault("Уведомление",ex);}
+ }
+ readonly Timer alertClock=new Timer{Interval=10000};
+ void SuiteMenu(){
+  Reader.Signals=optionsLocal.Signal;
+  var colorsMenu=new ToolStripMenuItem("Цвет устройства");
+  colorsMenu.DropDownItems.Add("…");
+  colorsMenu.DropDownOpening+=delegate{
+   colorsMenu.DropDownItems.Clear();
+   if(devices.Count==0)colorsMenu.DropDownItems.Add("Нет устройств").Enabled=false;
+   foreach(var item in devices){
+    Device d=item;
+    var m=new ToolStripMenuItem(d.Name.Replace("&","&&"));
+    m.DropDownItems.Add("Один цвет…",null,delegate{PickAccent(d,false);});
+    m.DropDownItems.Add("Градиент из двух цветов…",null,delegate{PickAccent(d,true);});
+    m.DropDownItems.Add("Вернуть цвета темы",null,delegate{cfg.Accents.Remove(d.Id);SaveOptions();PaintCard();});
+    colorsMenu.DropDownItems.Add(m);
+   }
+  };
+  menu.Items.Add(colorsMenu);
+  var frost=new ToolStripMenuItem("Frost  ·  устройства и игры");
+  frost.DropDownItems.Add(Toggle("Режим совместимости",cfg.SafeTray,on=>{cfg.SafeTray=on;flyby=!on&&cfg.CardHover;if(on&&floating)Hide();}));
+  frost.DropDownItems.Add(Toggle("Тихий режим в играх",cfg.SilentPlay,on=>cfg.SilentPlay=on));
+  frost.DropDownItems.Add(Toggle("Уведомления о заряде",cfg.Alerts,on=>cfg.Alerts=on));
+  frost.DropDownItems.Add(Toggle("Адаптивный опрос",cfg.SmartScan,on=>{cfg.SmartScan=on;unchanged=0;timer.Interval=cfg.Seconds*1000;}));
+  var ble=new ToolStripMenuItem("Измерять сигнал BLE"){CheckOnClick=true,Checked=optionsLocal.Signal};
+  ble.Click+=delegate{Reader.Signals=optionsLocal.Signal=ble.Checked;SaveLocal();rescan=true;};
+  frost.DropDownItems.Add(ble);
+  frost.DropDownItems.Add("Запомнить текущие DPI и Гц для игры…",null,delegate{strip.SaveRule();});
+  var rules=new ToolStripMenuItem("Удалить профиль игры");
+  rules.DropDownItems.Add("…");
+  rules.DropDownOpening+=delegate{
+   rules.DropDownItems.Clear();
+   foreach(var item in optionsLocal.Games){
+    var rule=item;
+    rules.DropDownItems.Add(Path.GetFileName(rule.Exe)+" · "+rule.Model+" · "+rule.Dpi+" DPI / "+rule.Rate+" Гц",null,delegate{optionsLocal.Games.Remove(rule);SaveLocal();});
+   }
+   if(rules.DropDownItems.Count==0)rules.DropDownItems.Add("Нет профилей").Enabled=false;
+  };
+  frost.DropDownItems.Add(rules);
+  frost.DropDownItems.Add("Совместимость и диагностика",null,delegate{Diagnostics();});
+  menu.Items.Add(frost);
+  var update=new ToolStripMenuItem("Обновления Volt");
+  var daily=new ToolStripMenuItem("Автопроверка раз в сутки"){CheckOnClick=true,Checked=optionsLocal.Updates};
+  daily.Click+=delegate{optionsLocal.Updates=daily.Checked;SaveLocal();if(daily.Checked)CheckVersion(true);};
+  update.DropDownItems.Add(daily);
+  update.DropDownItems.Add("Проверить GitHub сейчас…",null,delegate{CheckVersion(true);});
+  update.DropDownItems.Add("Откатить версию…",null,delegate{Rollback();});
+  menu.Items.Add(update);
+ }
+ void PickAccent(Device d,bool gradient){
+  using(var picker=new ColorDialog{FullOpen=true,Color=cfg.DeviceInk(d)}){
+   if(picker.ShowDialog()!=DialogResult.OK)return;
+   string v=(picker.Color.ToArgb()&0xffffff).ToString("X6");
+   if(gradient){
+    picker.Color=cfg.GlassColor();
+    if(picker.ShowDialog()!=DialogResult.OK)return;
+    v+="-"+(picker.Color.ToArgb()&0xffffff).ToString("X6");
+   }
+   cfg.Accents[d.Id]=v;SaveOptions();PaintCard();
+  }
+ }
+ void Diagnostics(){
+  string info="Volt 8.0 Frost   ·   "+(Look.Windows10?"Windows 10":"Windows")+"   ·   "+(Environment.Is64BitOperatingSystem?"x64":"x86")+
+   "\r\nПроверок за сеанс: "+scans+"   ·   интервал "+timer.Interval/1000+" с   ·   память "+Environment.WorkingSet/1048576+" МБ"+
+   "\r\nРежим совместимости: "+(cfg.SafeTray?"да":"нет")+"   ·   тихий режим: "+(Quiet?"активен":"неактивен")+
+   "\r\nМодуль устройств: "+(Reader.HubStatus??"ожидание")+"   ·   последняя ошибка: "+lastError+
+   "\r\nПрофили: "+status+"\r\n\r\n";
+  foreach(var d in devices){
+   History h;
+   info+=d.Name+"   ·   "+d.Link+"   ·   "+d.Percent+d.SignalText+"\r\n"+
+    (Reader.WlControls(d)?"WLmouse · DPI и Гц после чтения профиля":Reader.Capable(d.Source)?"Доступны уровни DPI":"Только показания")+
+    (misses.ContainsKey(d.Id)?"   ·   пропуск ответа":"")+"\r\n"+
+    (logs.TryGetValue(d.Id,out h)?h.Summary()+(h.Failed?" · ошибка истории":""):"")+"\r\n\r\n";
+  }
+  info+="База возможностей\r\nWLmouse: "+Reader.WlModels()+"\r\nLogitech, Razer: DPI при наличии уровней.\r\nBluetooth, HID, XInput: показания зависят от модели и подключения.\r\nBLE: дБм видны только при совпадении адреса.";
+  using(var dialog=new Form{Text="Volt  /  Диагностика",Size=new Size(674,475),StartPosition=FormStartPosition.CenterScreen,ShowIcon=false}){
+   var box=new TextBox{Multiline=true,ReadOnly=true,Dock=DockStyle.Fill,ScrollBars=ScrollBars.Vertical,BackColor=Color.FromArgb(12,16,22),ForeColor=Color.AliceBlue,Font=new Font("Segoe UI",11),Text=info};
+   dialog.Controls.Add(box);box.Select(0,0);dialog.ShowDialog();
+  }
+ }
+
+ sealed partial class Strip {
+  public void SaveRule(){
+   var mouse=currentGear;var s=liveState;
+   if(mouse==null||s==null||mouse.Path==null||s.Rate<=0||reading||writingProfile){
+    MessageBox.Show("Включите виджет DPI, выберите совместимую WLmouse и дождитесь чтения DPI и Гц.","Volt");return;
+   }
+   using(var choose=new OpenFileDialog{Filter="Игра (*.exe)|*.exe",Title="Выберите файл самой игры"}){
+    if(choose.ShowDialog()!=DialogResult.OK)return;
+    var rule=new Rule{Exe=choose.FileName,Model=mouse.Name,Port=mouse.Path,Dpi=s.Dpi[s.Active*2],Rate=s.Rate};
+    if(MessageBox.Show("При переходе в "+Path.GetFileName(rule.Exe)+" автоматически записывать в "+rule.Model+" "+rule.Dpi+" DPI и "+rule.Rate+" Гц? При выходе из окна Volt попробует вернуть прежние значения. Закройте другие редакторы мыши.","Volt",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
+    host.optionsLocal.Games.RemoveAll(x=>string.Equals(x.Exe,rule.Exe,StringComparison.OrdinalIgnoreCase));
+    host.optionsLocal.Games.Add(rule);host.SaveLocal();
+   }
+  }
+  public bool Locked(){return reading||writingProfile||MenuOpen;}
+  public bool Full(){
+   IntPtr h=GetForegroundWindow();return CoversScreen(h,FindWindow("Shell_TrayWnd",null),Screen.FromHandle(h).Bounds);
+  }
+  [DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr h,out int pid);
+  public string ActiveApp(){
+   try{
+    int pid;GetWindowThreadProcessId(GetForegroundWindow(),out pid);
+    using(var p=Process.GetProcessById(pid))return p.MainModule.FileName;
+   }catch{return "";}
+  }
+ }
+ static bool Conflict(){
+  foreach(string name in new[]{"lghub","lghub_agent","Razer Synapse","RazerAppEngine","WLMouse","VoltStudio"}){
+   var running=Process.GetProcessesByName(name);
+   foreach(var p in running)p.Dispose();
+   if(running.Length!=0)return true;
+  }
+  return false;
+ }
+ static HardwareState Target(HardwareState s,Rule r,int limit){
+  var next=s.Copy();
+  int i=Enumerable.Range(0,s.Dpi.Length/2).FirstOrDefault(k=>s.Dpi[2*k]==r.Dpi&&s.Dpi[2*k+1]==r.Dpi);
+  if(s.Dpi[2*i]!=r.Dpi||s.Dpi[2*i+1]!=r.Dpi||r.Dpi<1||!Reader.Rates.Contains(r.Rate)||r.Rate>limit)throw new InvalidDataException();
+  next.Active=i;next.Rate=r.Rate;return next;
+ }
+ Gear savedMouse;
+ HardwareState savedState,gameState;
+ Rule activeRule;
+ DateTime nextGame;
+ int stableTicks;
+ string pending="";
+ void GameTick(){
+  if(stopping||gameBusy||DateTime.UtcNow<nextGame)return;
+  nextGame=DateTime.UtcNow.AddSeconds(1);
+  fullscreen=cfg.SilentPlay&&strip.Full();if(Quiet&&floating)Hide();
+  if(optionsLocal.Updates&&!checking&&!Quiet&&DateTime.UtcNow-optionsLocal.Checked>TimeSpan.FromDays(1))CheckVersion(false);
+  if(optionsLocal.Games.Count==0&&activeRule==null)return;
+  string path=strip.ActiveApp();
+  if(path=="")return;
+  Rule rule=optionsLocal.Games.FirstOrDefault(x=>string.Equals(x.Exe,path,StringComparison.OrdinalIgnoreCase));
+  game=rule==null?"":rule.Exe;
+  if(pending!=game){pending=game;stableTicks=0;return;}
+  if(++stableTicks<2||rule==activeRule||busy||strip.Locked())return;
+  ChangeGame(rule);
+ }
+ async void ChangeGame(Rule rule){
+  gameBusy=true;
+  try{
+   var snapshot=devices.ToList();
+   await Task.Run(()=>{
+    if(Conflict())throw new InvalidOperationException("Закройте другие редакторы");
+    if(savedMouse!=null){
+     var before=Reader.Configure(savedMouse,null,null);
+     if(before.Matches(gameState)){
+      if(!Reader.Configure(savedMouse,before,savedState).Matches(savedState))throw new IOException();
+     }
+     savedMouse=null;
+    }
+    if(rule==null)return;
+    var mouse=Reader.MatchedGears(snapshot).SingleOrDefault(g=>g.Path==rule.Port&&g.Name==rule.Model);
+    if(mouse==null)throw new IOException();
+    var s=Reader.Configure(mouse,null,null);
+    var target=Target(s,rule,mouse.MaxRate);
+    if(!s.Matches(target)){
+     if(stopping||!string.Equals(strip.ActiveApp(),rule.Exe,StringComparison.OrdinalIgnoreCase))throw new IOException();
+     var actual=Reader.Configure(mouse,s,target);
+     if(!actual.Matches(target))throw new IOException();
+     savedMouse=mouse;savedState=s;gameState=target;
+    }
+   });
+   activeRule=rule;status=rule==null?"Игра не активна":"Применён "+Path.GetFileName(rule.Exe);
+  }catch(Exception ex){
+   TraceFault("Игры",ex);status="Профиль пропущен. Проверьте мышь и закройте другие редакторы.";
+   nextGame=DateTime.UtcNow.AddSeconds(15);
+   if(savedMouse==null)activeRule=rule;
+  }finally{gameBusy=false;}
+ }
+ internal static void CheckFrost(){
+  var a=Look.Parse("{\"Shape\":6,\"Accents\":{\"a\":\"ABCDEF-FFFFFF\",\"b\":\"?\"}}");
+  if(a.Accents.Count!=1||a.Block('B')!=74||IntervalFor(60,true,9,false)!=120||IntervalFor(10,true,9,true)!=10)throw new Exception("Frost config");
+  var seen=new HashSet<string>();var d=new Device{Id="a",Level=10};
+  if(ShouldWarn(seen,d,15,false)||!ShouldWarn(seen,d,15,true)||ShouldWarn(seen,d,15,true))throw new Exception("Alert policy");
+  d.Charging=true;if(ShouldWarn(seen,d,15,true)||seen.Count!=0)throw new Exception("Reset");
+  var s=new HardwareState{Rate=125,Dpi=new[]{400,400,800,800}};
+  var r=new Rule{Rate=500,Dpi=800};
+  var next=Target(s,r,1000);
+  if(next.Active!=1||s.Active!=0||Reader.Plan(s,next,1000).Count!=2)throw new Exception("Profile");
+  try{Target(s,r,125);throw new Exception("Rate cap");}catch(InvalidDataException){}
+  var h=new History(null);
+  for(int i=0;i<7;i++)h.Add(DateTime.UtcNow.AddMinutes(i*10-60),85-i,false);
+  if(!h.Summary().Contains("%/ч"))throw new Exception("Drain");
+  for(int i=0;i<4;i++){a.Atmosphere=i;using(var b=Example(a,"mouse",51,false))if(b.Width<300)throw new Exception("Render");}
+ }
+}
+partial class Reader {
+ public static string WlModels(){return string.Join(", ",wlNames.Values.Distinct());}
+}
