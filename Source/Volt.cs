@@ -247,7 +247,7 @@ partial class Volt:Form {
   if(args.Contains("--uninstall")){RemoveInstall();return;} if(args.Contains("--preview")){using(var preview=new Volt(true))preview.Preview();return;}
   bool first;
   using(var signal=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,"Local\\VoltTrayShowV4",out first)){
-   if(!first){signal.Set();return;}
+   if(!first){if(args.Contains("--open")||!Look.Windows10)signal.Set();return;}
    using(var f=new Volt(false)){
     var handle=f.Handle;
     var watch=System.Threading.ThreadPool.RegisterWaitForSingleObject(signal,(s,t)=>{if(f.IsHandleCreated&&!f.IsDisposed)f.BeginInvoke((Action)(()=>f.Open("")));},null,-1,false);

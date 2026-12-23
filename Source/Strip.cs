@@ -8,6 +8,15 @@ using System.Collections.Generic;
 using System.Windows.Forms;
 using System.Runtime.InteropServices;
 partial class Volt {
+ internal static bool CanPreview(string armed,string current,bool enabled,bool blocked,bool moved){
+  return enabled&&!blocked&&moved&&!string.IsNullOrEmpty(armed)&&armed==current;
+ }
+ internal static void CheckPopupPolicy(){
+  if(CanPreview("a","a",false,false,true)||CanPreview("a","b",true,false,true)||
+     CanPreview("a","a",true,true,true)||CanPreview("a","a",true,false,false)||
+     CanPreview("","",true,false,true)||!CanPreview("a","a",true,false,true))
+   throw new Exception("Card hover policy");
+ }
  sealed partial class Strip:Form {
   [StructLayout(LayoutKind.Sequential)] struct Rect {public int L,T,R,B;}
   [StructLayout(LayoutKind.Sequential,Pack=1)] struct Blend {public byte op,flags,alpha,format;}
@@ -43,7 +52,23 @@ partial class Volt {
   }
   protected override void OnVisibleChanged(EventArgs e){
    base.OnVisibleChanged(e);
-   if(!Visible){last="";over=-1;peek.Stop();}
+   if(!Visible){last="";over=-1;CancelPreview();}
+  }
+  string pendingDevice;
+  bool pointerMoved;
+  Point lastPointer=Cursor.Position;
+  void CancelPreview(){
+   peek.Stop();pendingDevice=null;pointerMoved=false;lastPointer=Cursor.Position;
+  }
+  void PreviewTick(object sender,EventArgs e){
+   peek.Stop();
+   var id=pendingDevice;pendingDevice=null;
+   var p=Cursor.Position;
+   if(!Visible||!actual.Contains(p)||WindowFromPoint(p)!=Handle)return;
+   int x=p.X-actual.Left;
+   int slot=x<offset?-1:(x-offset)/Math.Max(1,unit);
+   if(slot<0||slot!=over||slot>=slots||first+slot>=items.Count)return;
+   if(CanPreview(id,items[first+slot].Id,flyby,MenuOpen||host.menu.Visible||Capture||Control.MouseButtons!=MouseButtons.None,pointerMoved))host.Peek(id);
   }
   readonly Volt host;
   readonly Timer ripple=new Timer{Interval=100};
@@ -56,7 +81,7 @@ partial class Volt {
   protected override bool ShowWithoutActivation{get{return true;}}
   protected override CreateParams CreateParams{get{var c=base.CreateParams;c.ExStyle|=0x80000|0x08000000|0x80;return c;}}
   public Strip(Volt v){
-   host=v;peek.Tick+=delegate{peek.Stop();if(Visible&&!MenuOpen&&actual.Contains(Cursor.Position)&&flyby&&over>=0&&first+over<items.Count)host.Peek(items[first+over].Id);};Text="Volt • Заряд";FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;StartPosition=FormStartPosition.Manual;
+   host=v;peek.Tick+=PreviewTick;Text="Volt • Заряд";FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;StartPosition=FormStartPosition.Manual;
    ripple.Tick+=delegate{if(Visible&&cfg.Motion!=0&&cfg.FxBar&&!cfg.NoWidgetBase)RefreshStyle();else ripple.Stop();};
    tick.Tick+=delegate{host.Reload();RefreshProfile();if(host.rescan&&!host.busy)host.Poll();Place();};tick.Start();
   }
@@ -92,6 +117,7 @@ partial class Volt {
    string key=string.Join("|",items.Select(d=>d.Id+":"+d.Level+":"+d.Charging))+"-"+first+"-"+over+"-"+light+"-"+x+"-"+top+"-"+w+"-"+hotTool+"-"+cfg.BarTools+"-"+offset;
    Rect live;if(!Visible||last!=key||!GetWindowRect(Handle,out live)||live.L!=x||live.T!=top||live.R!=right||live.B!=top+h){
     var target=new Rectangle(x,top,w,h);
+    if(actual!=target){CancelPreview();over=hotTool=-1;}
     if(Bounds!=target)Bounds=target;
     if(!Visible)Show();
     using(var bmp=Combined(items.Skip(first).Take(slots).ToList(),unit,h,light,over,tiles,liveState,hotTool,reading||writingProfile)){
@@ -148,17 +174,20 @@ partial class Volt {
    int tool=TileAt(e.X);
    int i=e.X<offset?-1:(e.X-offset)/Math.Max(1,unit);
    if(i>=slots)i=-1;
-   if(i==over&&tool==hotTool)return;
-   hotTool=tool;over=i;peek.Stop();
+   var p=Cursor.Position;bool moved=p!=lastPointer;lastPointer=p;
+   if(i==over&&tool==hotTool&&(!moved||peek.Enabled||i<0||!flyby||host.Visible||first+i>=items.Count||items[first+i].Id==""))return;
+   hotTool=tool;over=i;peek.Stop();pendingDevice=null;
    Cursor=tool>=0?Cursors.Hand:Cursors.Default;
    if(tool>=0){
     if(host.floating)host.Hide();
     if(tiles[tool].Id=="D"||tiles[tool].Id=="H")RefreshIfOld();
-   }else if(i>=0&&flyby&&!MenuOpen){peek.Interval=cfg.Delay;peek.Start();}
+   }else if(i>=0&&first+i<items.Count&&flyby&&moved&&!Capture&&Control.MouseButtons==MouseButtons.None&&!MenuOpen&&!host.menu.Visible){
+    pointerMoved=moved;pendingDevice=items[first+i].Id;peek.Interval=cfg.Delay;peek.Start();
+   }
    Place();
   }
   protected override void OnMouseLeave(EventArgs e){over=hotTool=-1;peek.Stop();Place();}
-  protected override void OnMouseWheel(MouseEventArgs e){first-=Math.Sign(e.Delta);Place();}
+  protected override void OnMouseWheel(MouseEventArgs e){CancelPreview();over=-1;first-=Math.Sign(e.Delta);Place();}
   string PressedId(int x){
    int n=TileAt(x);
    if(n>=0)return "tool:"+tiles[n].Id;
@@ -166,9 +195,9 @@ partial class Volt {
    return x>=offset&&i>=0&&i<items.Count?"device:"+items[i].Id:null;
   }
   string down;
-  protected override void OnMouseDown(MouseEventArgs e){peek.Stop();down=PressedId(e.X);Capture=true;}
+  protected override void OnMouseDown(MouseEventArgs e){CancelPreview();down=PressedId(e.X);Capture=true;}
   protected override void OnMouseUp(MouseEventArgs e){
-   Capture=false;peek.Stop();
+   Capture=false;CancelPreview();
    string id=down;down=null;
    if(id==null||id!=PressedId(e.X)||!new Rectangle(Point.Empty,actual.Size).Contains(e.Location))return;
    if(e.Button==MouseButtons.Right){

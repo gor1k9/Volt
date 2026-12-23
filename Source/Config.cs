@@ -12,6 +12,20 @@ public partial class Look {
  public static readonly string[] Palettes={"0A0B0D F3F6FB 55DE99 FFC052 FF697C 79C5FF","FAFBFA 16191E 008445 A96600 C92946 116ABB","141228 F5EFFF B7A1FF F8CC72 FF7696 72D8FF","0B1C26 E4F8FF 40D7D1 F6C96D FF7469 64ABFF"};
  public string[] Paint=Palettes[0].Split(' ');
  public bool Rings,Links,Usb,Colors=true,Hover=true,Stamp=true,AutoText=true;
+ // Old profiles contain Hover=true even when the user never opted in.
+ public bool HoverWin10=false;
+ internal static readonly bool Windows10=DetectWindows10();
+ static bool DetectWindows10(){
+  try{
+   int build;
+   return int.TryParse(Convert.ToString(Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion","CurrentBuildNumber","")),out build)&&build>=10240&&build<22000;
+  }catch{return false;}
+ }
+ internal bool UseHover(bool win10){return win10?HoverWin10:Hover;}
+ internal bool CardHover{
+  get{return UseHover(Windows10);}
+  set{if(Windows10)HoverWin10=value;else Hover=value;}
+ }
  public bool Glass=true,PanelGroup=true,NoCardBase,NoWidgetBase;
  public string Ice="8BCBFF";
  public int Material=3,EditorClear=45,CardClear=45,WidgetClear=70,TileClear=55,Sheen=26,Rim=32,Round=13,Glow=50;
@@ -65,7 +79,7 @@ partial class Volt{
  DateTime applied;
  void Assign(Look a){
   timer.Interval=a.Seconds*1000;cfg=a;night=a.Get(0).GetBrightness()<.5;range=a.Period;
-  rings=a.Rings;links=a.Links;showUsb=a.Usb;flyby=a.Hover;colors=a.Colors;
+  rings=a.Rings;links=a.Links;showUsb=a.Usb;flyby=a.CardHover;colors=a.Colors;
   snowClock.Enabled=a.AnimateCard()&&Visible;FitCard();PaintCard();
  }
 
@@ -89,7 +103,7 @@ partial class Volt{
   var old=menu;SetupMenu();idle.ContextMenuStrip=menu;old.Dispose();strip.Sync();strip.RefreshStyle();
  }
  void Persist(){
-  cfg.Colors=colors;cfg.Rings=rings;cfg.Links=links;cfg.Usb=showUsb;cfg.Hover=flyby;cfg.Period=range;
+  cfg.Colors=colors;cfg.Rings=rings;cfg.Links=links;cfg.Usb=showUsb;cfg.CardHover=flyby;cfg.Period=range;
   try{cfg.Save();}catch(Exception e){MessageBox.Show(e.Message,"Volt");}
  }
  static int WidgetWidth(){return ((cfg.ShowPercent?(rings?98:87):40)+(links?18:0)+cfg.Gap)*cfg.Zoom/100;}

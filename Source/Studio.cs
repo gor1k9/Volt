@@ -161,7 +161,7 @@ partial class Studio:Form{
   Check("Цвет процентов по уровню заряда",32,202,418,a.Colors,()=>a.Colors=!a.Colors);
   Check("Кольцо заряда вокруг значка",32,252,418,a.Rings,()=>{a.Rings=!a.Rings;if(!a.Rings)a.ShowPercent=true;});
   Check("Значок типа подключения",32,302,418,a.Links,()=>a.Links=!a.Links);
-  Check("Карточка при наведении",32,352,418,a.Hover,()=>a.Hover=!a.Hover);
+  Check("Карточка при наведении",32,352,418,a.CardHover,()=>a.CardHover=!a.CardHover);
   Check("Цвет значков по теме Windows",32,402,418,a.AutoText,()=>a.AutoText=!a.AutoText);
   Step("Размер виджетов",472,a.Zoom,80,115,5,v=>a.Zoom=v,"%");
   Step("Сдвиг влево",523,a.Offset,0,160,10,v=>a.Offset=v," пкс");
@@ -246,7 +246,7 @@ partial class Studio:Form{
  void Motion(){
   TextAt("Поведение",32,155,21,bright,true);
   Check("Скрывать в полноэкранном режиме",32,204,418,a.HideFull,()=>a.HideFull=!a.HideFull);
-  Check("Карточка при наведении",32,257,418,a.Hover,()=>a.Hover=!a.Hover);
+  Check("Карточка при наведении",32,257,418,a.CardHover,()=>a.CardHover=!a.CardHover);
   Step("Задержка при наведении",325,a.Delay,100,1500,50,v=>a.Delay=v," мс");
   Step("Интервал проверки заряда",387,a.Seconds,5,120,5,v=>a.Seconds=v," с");
   Step("Допустимые пропуски",449,a.Grace,0,3,1,v=>a.Grace=v,"");
@@ -396,6 +396,11 @@ partial class Studio:Form{
  [STAThread] static void Main(string[] args){
   SetProcessDPIAware();Application.EnableVisualStyles();
   if(args.Contains("--test")){
+   var legacy=Look.Parse("{\"Hover\":true}");
+   if(legacy.UseHover(true)||!legacy.UseHover(false))throw new Exception("Legacy hover defaults");
+   legacy.HoverWin10=true;
+   if(!legacy.UseHover(true))throw new Exception("Windows 10 hover opt-in");
+   Volt.CheckPopupPolicy();
    using(var f=new Studio(true)){
     for(int i=0;i<8;i++){f.tab=i;f.example=i%5;f.dirty=true;if(i==4){f.a.Segments=true;f.a.Grid=true;f.a.AccentNumber=true;}if(i==5){f.a.Rings=true;f.a.Separators=true;f.a.Strong=true;}using(var b=new Bitmap(948,666))using(var g=Graphics.FromImage(b)){f.PaintStudio(g);b.Save("Studio"+i+".png");}}
     f.tab=8;f.example=0;f.dirty=true;
