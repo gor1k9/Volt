@@ -67,5 +67,20 @@ jobs:
           }
           $app = Get-Process Volt | Where-Object Path -eq $exe
           if (!$app -or $app.WaitForExit(5000)) { throw "Startup failed" }
+          # Reinstall over a live tray instance. It can disappear during process enumeration.
+          $old = $app
+          $settings = Join-Path $env:LOCALAPPDATA 'VoltTray\interface.json'
+          New-Item -ItemType Directory -Force -Path (Split-Path $settings) | Out-Null
+          Set-Content -LiteralPath $settings -Value '{"Seconds":60,"Threshold":19,"Hover":false}' -Encoding utf8NoBOM
+          $hash = (Get-FileHash -LiteralPath $settings).Hash
+          & .\Install.cmd
+          if ($LASTEXITCODE -ne 0) { throw "Upgrade over running Volt failed" }
+          if (!$old.WaitForExit(5000)) { throw "Previous Volt still running" }
+          $app = @(Get-Process Volt | Where-Object Path -eq $exe)
+          if ($app.Count -ne 1) { throw "Expected one Volt after upgrade" }
+          $app = $app[0]
+          if ($app.WaitForExit(5000)) { throw "Updated Volt stopped" }
+          if ((Get-FileHash -LiteralPath $settings).Hash -ne $hash) { throw "Upgrade changed settings" }
+          Write-Host "Upgrade passed. Previous PID $($old.Id), new PID $($app.Id). Settings unchanged."
           [void][Threading.EventWaitHandle]::OpenExisting('Local\VoltTrayQuitV4').Set()
           if (!$app.WaitForExit(15000)) { throw "Shutdown failed" }
