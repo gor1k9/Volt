@@ -74,6 +74,7 @@ fn main() {
     batteryhub::i18n::set_language("en");
     let args:Vec<_>=std::env::args().collect();
     if args.get(1).map(String::as_str)==Some("--signal") {
+        let values = batteryhub::device::in_mta(|| {
         let mut values = Vec::new();
         if batteryhub::ble::ensure_watcher() {
             std::thread::sleep(std::time::Duration::from_millis(1050));
@@ -84,8 +85,9 @@ fn main() {
                     }
                 }
             }
-            batteryhub::ble::stop_watcher();
         }
+        values
+        });
         println!("[{}]",values.join(","));
         return;
     }

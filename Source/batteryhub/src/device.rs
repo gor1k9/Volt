@@ -482,6 +482,13 @@ fn receiver_readings(
 
 /// HKCU\Software\WirelessBattery\IgnoreDevices: "VID:PID" pairs (same setting as the original).
 fn ignored_devices() -> Vec<(u16, u16)> {
+    let mut ignored = configured_ignored();
+    if std::env::var_os("VOLT_SKIP_G435").is_some() {
+        ignored.extend([(0x046d, 0x0acb), (0x046d, 0x0adf)]);
+    }
+    ignored
+}
+fn configured_ignored() -> Vec<(u16, u16)> {
     let Some(text) = crate::util::reg_get_string("Software\\WirelessBattery", "IgnoreDevices") else {
         return Vec::new();
     };
@@ -814,7 +821,7 @@ pub fn poll_airpods() -> Vec<DeviceStatus> {
 }
 
 /// Runs `f` on this thread joined to the MTA, then stops the broadcast listening.
-fn in_mta(f: impl FnOnce() -> Vec<DeviceStatus>) -> Vec<DeviceStatus> {
+pub fn in_mta<T>(f: impl FnOnce() -> T) -> T {
     // WinRT (BLE watcher, Windows.Gaming.Input) needs the poll thread in the MTA. The shared BLE
     // watcher outlives each poll thread, so the MTA is kept alive once for the whole process
     // (CoIncrementMTAUsage); each thread then joins it and leaves it again (balanced).

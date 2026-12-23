@@ -99,8 +99,8 @@ partial class Studio {
    int i=j;Button(new[]{"Без эффекта","Сияние","Частицы","Стекло"}[i],32+i%2*212,201+i/2*44,205,37,()=>{a.Atmosphere=i;Changed();},a.Atmosphere==i);
   }
   Step("Интенсивность",299,a.Intensity,5,100,5,v=>a.Intensity=v,"%");
-  Check("Совместимость · только клик, без анимации панели",32,351,418,a.SafeTray,()=>a.SafeTray=!a.SafeTray);
-  Check("Адаптивный интервал проверки батареи",32,404,418,a.SmartScan,()=>a.SmartScan=!a.SmartScan);
+  Check("Совместимость · открывать только по клику",32,351,418,a.SafeTray,()=>a.SafeTray=!a.SafeTray);
+  Check("Адаптивная проверка батареи",32,404,418,a.SmartScan,()=>a.SmartScan=!a.SmartScan);
   Check("Предупреждать о низком заряде",32,457,418,a.Alerts,()=>a.Alerts=!a.Alerts);
   Check("Тихий режим в игре и на полном экране",32,510,418,a.SilentPlay,()=>a.SilentPlay=!a.SilentPlay);
   TextAt("Цвет устройства и игры — правый клик на панели.",32,569,14,faint);
@@ -187,6 +187,16 @@ partial class Volt {
   var ble=new ToolStripMenuItem("Измерять сигнал BLE"){CheckOnClick=true,Checked=optionsLocal.Signal};
   ble.Click+=delegate{Reader.Signals=optionsLocal.Signal=ble.Checked;SaveLocal();rescan=true;};
   frost.DropDownItems.Add(ble);
+  string skipFile=Path.Combine(Look.Root,"skip-g435");
+  var skip=new ToolStripMenuItem("Не опрашивать USB-приёмники G435"){Checked=File.Exists(skipFile)};
+  skip.Click+=delegate{
+   try{
+    Directory.CreateDirectory(Look.Root);
+    if(File.Exists(skipFile))File.Delete(skipFile);else File.WriteAllText(skipFile,"1");
+    skip.Checked=File.Exists(skipFile);rescan=true;
+   }catch(Exception ex){TraceFault("G435",ex);MessageBox.Show(ex.Message,"Volt");}
+  };
+  frost.DropDownItems.Add(skip);
   frost.DropDownItems.Add("Запомнить текущие DPI и Гц для игры…",null,delegate{strip.SaveRule();});
   var rules=new ToolStripMenuItem("Удалить профиль игры");
   rules.DropDownItems.Add("…");
@@ -292,14 +302,22 @@ partial class Volt {
   nextGame=DateTime.UtcNow.AddSeconds(1);
   fullscreen=cfg.SilentPlay&&strip.Full();if(Quiet&&floating)Hide();
   if(optionsLocal.Updates&&!checking&&!Quiet&&DateTime.UtcNow-optionsLocal.Checked>TimeSpan.FromDays(1))CheckVersion(false);
-  if(optionsLocal.Games.Count==0&&activeRule==null)return;
+  if(optionsLocal.Games.Count==0&&activeRule==null){game="";return;}
   string path=strip.ActiveApp();
   if(path=="")return;
   Rule rule=optionsLocal.Games.FirstOrDefault(x=>string.Equals(x.Exe,path,StringComparison.OrdinalIgnoreCase));
   game=rule==null?"":rule.Exe;
   if(pending!=game){pending=game;stableTicks=0;return;}
-  if(++stableTicks<2||rule==activeRule||busy||strip.Locked())return;
+  stableTicks=Math.Min(2,stableTicks+1);
+  if(stableTicks<2||rule==activeRule||busy||strip.Locked())return;
   ChangeGame(rule);
+ }
+ void RestoreMouse(){
+  if(savedMouse==null)return;
+  if(Conflict())throw new InvalidOperationException();
+  var before=Reader.Configure(savedMouse,null,null);
+  if(before.Matches(gameState)&&!Reader.Configure(savedMouse,before,savedState).Matches(savedState))throw new IOException();
+  savedMouse=null;
  }
  async void ChangeGame(Rule rule){
   gameBusy=true;
@@ -307,20 +325,14 @@ partial class Volt {
    var snapshot=devices.ToList();
    await Task.Run(()=>{
     if(Conflict())throw new InvalidOperationException("Закройте другие редакторы");
-    if(savedMouse!=null){
-     var before=Reader.Configure(savedMouse,null,null);
-     if(before.Matches(gameState)){
-      if(!Reader.Configure(savedMouse,before,savedState).Matches(savedState))throw new IOException();
-     }
-     savedMouse=null;
-    }
+    RestoreMouse();
     if(rule==null)return;
     var mouse=Reader.MatchedGears(snapshot).SingleOrDefault(g=>g.Path==rule.Port&&g.Name==rule.Model);
     if(mouse==null)throw new IOException();
     var s=Reader.Configure(mouse,null,null);
     var target=Target(s,rule,mouse.MaxRate);
     if(!s.Matches(target)){
-     if(stopping||!string.Equals(strip.ActiveApp(),rule.Exe,StringComparison.OrdinalIgnoreCase))throw new IOException();
+     if(stopping||Conflict()||!string.Equals(strip.ActiveApp(),rule.Exe,StringComparison.OrdinalIgnoreCase))throw new IOException();
      var actual=Reader.Configure(mouse,s,target);
      if(!actual.Matches(target))throw new IOException();
      savedMouse=mouse;savedState=s;gameState=target;
@@ -330,7 +342,7 @@ partial class Volt {
   }catch(Exception ex){
    TraceFault("Игры",ex);status="Профиль пропущен. Проверьте мышь и закройте другие редакторы.";
    nextGame=DateTime.UtcNow.AddSeconds(15);
-   if(savedMouse==null)activeRule=rule;
+   if(savedMouse==null)activeRule=rule; // Do not retry writes until focus changes.
   }finally{gameBusy=false;}
  }
  internal static void CheckFrost(){
@@ -347,6 +359,15 @@ partial class Volt {
   var h=new History(null);
   for(int i=0;i<7;i++)h.Add(DateTime.UtcNow.AddMinutes(i*10-60),85-i,false);
   if(!h.Summary().Contains("%/ч"))throw new Exception("Drain");
+  var history=new History(null);var now=DateTime.UtcNow;
+  for(int j=0;j<1000;j++)history.Add(now.AddMinutes(j-1000),j==321?3:75,false);
+  var chart=history.Chart(168,212);
+  if(chart.Count>852||chart.Min(z=>z.Level)!=3||chart.Last()!=history.Data.Last()||chart!=history.Chart(168,212))throw new Exception("Weekly chart");
+  var signal=new Device{Rssi=-67};
+  if(!signal.SignalText.Contains("-67")||new Device().SignalText!="")throw new Exception("Signal");
+  var options=new JavaScriptSerializer().Deserialize<LocalOptions>("{\"Games\":[]}");
+  if(options.Updates||options.Signal||options.Games.Count!=0)throw new Exception("Optional services");
+  if(ValidCommit("main")||!ValidCommit(previous))throw new Exception("Update selection");
   for(int i=0;i<4;i++){a.Atmosphere=i;using(var b=Example(a,"mouse",51,false))if(b.Width<300)throw new Exception("Render");}
  }
 }

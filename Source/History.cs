@@ -29,11 +29,30 @@ class History {
   File.WriteAllLines(file+".tmp",Data.Select(x=>x.ToString()));
   if(File.Exists(file))File.Replace(file+".tmp",file,null);else File.Move(file+".tmp",file);
  }
+ Sample rendered;
+ int renderedHours,renderedWidth;
+ List<Sample> line;
+ // Cache the first and last sample in each screen column, plus extrema.
+ public List<Sample> Chart(int hours,int width){
+  if(Data.Count==0)return Data;
+  var end=Data.Last();
+  if(rendered==end&&hours==renderedHours&&width==renderedWidth)return line;
+  var start=end.Time.AddHours(-hours);
+  var result=new List<Sample>();
+  foreach(var bucket in Data.Where(x=>x.Time>=start).GroupBy(x=>(int)((x.Time-start).TotalHours*width/hours))){
+   var lo=bucket.First();var hi=lo;
+   foreach(var x in bucket){if(x.Level<lo.Level)lo=x;if(x.Level>hi.Level)hi=x;}
+   result.AddRange(new[]{bucket.First(),lo,hi,bucket.Last()}.Distinct().OrderBy(x=>x.Time));
+  }
+  rendered=end;renderedHours=hours;renderedWidth=width;
+  return line=result;
+ }
  public void Add(DateTime time,int level,bool charging){
   var prev=Data.LastOrDefault();
   if(prev!=null&&prev.Level==level&&prev.Power==charging&&(time-prev.Time).TotalSeconds<58)return;
   var s=new Sample{Time=time,Level=level,Power=charging};
   Data.Add(s);
+  if(Data.Count>0&&Data[0].Time<time.AddDays(-7))Data.RemoveAll(x=>x.Time<time.AddDays(-7));
   if(file==null)return;
   try{
    if(Failed||prev==null||prev.Time.Date!=time.Date){Data.RemoveAll(x=>x.Time<time.AddDays(-7));Compact();}

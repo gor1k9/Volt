@@ -116,7 +116,7 @@ partial class Volt{
   void RedrawTools(){if(!IsDisposed&&!Disposing&&!host.IsDisposed)RefreshStyle();}
   public void ClearReadings(){liveState=null;currentGear=null;choices.Clear();RedrawTools();}
   public async void UpdateReadings(List<Device> data,bool explicitRead){
-   if(host.gameBusy||reading||writingProfile||IsDisposed||(!explicitRead&&MenuOpen))return;
+   if(host.stopping||host.gameBusy||reading||writingProfile||IsDisposed||(!explicitRead&&MenuOpen))return;
    if(!cfg.BarTools.Contains("D")&&!cfg.BarTools.Contains("H")){liveState=null;currentGear=null;return;}
    reading=true;lastRead=DateTime.UtcNow;
    try{
@@ -195,7 +195,7 @@ partial class Volt{
      var option=new ToolStripMenuItem(label){Checked=active};
      if(active)option.Enabled=false;
      if(!active)option.DropDownItems.Add("Применить "+label,null,async delegate{
-      if(host.gameBusy||writingProfile||reading||gear!=currentGear||liveState!=state)return;
+      if(host.stopping||host.gameBusy||writingProfile||reading||gear!=currentGear||liveState!=state)return;
       var next=state.Copy();if(dpi)next.Active=i;else next.Rate=value;
       writingProfile=true;
       try{

@@ -83,7 +83,7 @@ partial class Volt {
   public Strip(Volt v){
    host=v;peek.Tick+=PreviewTick;Text="Volt • Заряд";FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;StartPosition=FormStartPosition.Manual;
    ripple.Tick+=delegate{if(Visible&&cfg.Motion!=0&&cfg.FxBar&&!cfg.NoWidgetBase)RefreshStyle();else ripple.Stop();};
-   tick.Tick+=delegate{if(tick.Interval!=(cfg.SafeTray?900:500))tick.Interval=cfg.SafeTray?900:500;host.Reload();host.GameTick();RefreshProfile();if(host.rescan&&!host.busy)host.Poll();Place();};tick.Start();
+   tick.Tick+=delegate{if(host.stopping)return;if(tick.Interval!=(cfg.SafeTray?900:500))tick.Interval=cfg.SafeTray?900:500;host.Reload();host.GameTick();RefreshProfile();if(host.rescan&&!host.busy)host.Poll();Place();};tick.Start();
   }
   protected override void Dispose(bool disposing){if(disposing){profileChanged.Dispose();if(actions!=null)actions.Dispose();ripple.Dispose();tick.Dispose();peek.Dispose();}base.Dispose(disposing);}
   public void Sync(){

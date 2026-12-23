@@ -40,8 +40,17 @@ partial class Volt:Form {
   timer.Tick+=delegate{Poll();};
   FormClosing+=(s,e)=>{if(e.CloseReason==CloseReason.UserClosing||e.CloseReason==CloseReason.TaskManagerClosing){e.Cancel=true;Hide();}};
  }
- void Stop(){
-  stopping=true;alertClock.Stop();warning.Visible=false;timer.Stop();timer.Dispose();idle.Visible=false;idle.Icon.Dispose();idle.Dispose();strip.Dispose();Hide();Application.ExitThread();
+ async void Stop(){
+  if(stopping)return;
+  stopping=true;
+  timer.Stop();
+  for(int i=0;i<40&&gameBusy;i++)await Task.Delay(100);
+  if(!gameBusy&&savedMouse!=null){
+   var restore=Task.Run(()=>RestoreMouse());
+   await Task.WhenAny(restore,Task.Delay(4500));
+   if(restore.IsFaulted)TraceFault("Возврат профиля",restore.Exception);
+  }
+  alertClock.Stop();warning.Visible=false;timer.Stop();timer.Dispose();idle.Visible=false;idle.Icon.Dispose();idle.Dispose();strip.Dispose();Hide();Application.ExitThread();
  }
  void Open(string id){
   dismiss.Stop();floating=false;selected=id;hover=-1;FitCard();
@@ -69,7 +78,7 @@ partial class Volt:Form {
   if(busy||gameBusy||stopping||IsDisposed)return;rescan=false;busy=true;
   try{
    var data=await Task.Run(()=>Read());
-   if(IsDisposed||stopping)return;
+   if(IsDisposed||stopping||Disposing)return;
    AdjustInterval(data);strip.UpdateReadings(data.ToList(),false);
    devices=Stable(data);failed=false;if(Current()==null||!misses.ContainsKey(Current().Id))updated=DateTime.UtcNow;
    foreach(var d in devices.Where(x=>x.Level>=0&&!misses.ContainsKey(x.Id))){
@@ -153,7 +162,7 @@ partial class Volt:Form {
   if(d==null){
    LabelAt(g,"Volt",20,21,19,Ink,330,true);
    LabelAt(g,failed?"Не удалось прочитать заряд":updated==DateTime.MinValue?"Поиск устройств…":"Нет подключённых устройств",20,90,17,Ink,340,true);
-   LabelAt(g,"Интервал проверки — "+cfg.Seconds+" с",20,130,14,Sub,340);return;
+   LabelAt(g,"Интервал проверки — "+timer.Interval/1000+" с",20,130,14,Sub,340);return;
   }
   if(d.Id=="beast"){
    int edge=(int)(Height/scale)-37;
@@ -208,11 +217,11 @@ partial class Volt:Form {
   LabelAt(g,title,18,198,14,hover>=0?Ink:Sub,343);
   var last=DateTime.MinValue;PointF prev=new PointF();
   using(var p=new Pen(LevelColor(d.Level),cfg.LineSize){StartCap=LineCap.Round,EndCap=LineCap.Round}){
-   foreach(var sample in h.Data){
+   foreach(var sample in h.Chart(hours,center-20)){
     if(sample.Time<begin||sample.Time>now)continue;
     var pt=new PointF(X(sample.Time),Y(sample.Level));
     p.Color=cfg.Power(sample.Level,sample.Power);
-    if((sample.Time-last).TotalMinutes<=4)g.DrawLine(p,prev,pt);
+    if((sample.Time-last).TotalMinutes<=Math.Max(4,120.0*hours/(center-20)))g.DrawLine(p,prev,pt);
     else Fill(g,p.Color,pt.X-1.5f,pt.Y-1.5f,3,3,1.5f);
     last=sample.Time;prev=pt;
    }

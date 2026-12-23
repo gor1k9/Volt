@@ -192,7 +192,7 @@ partial class Studio:Form{
  }
  void Cache(){
   if(!dirty&&cardCache!=null){
-   if(a.Motion!=0&&(a.FxMeter||a.FxCard))exampleCard.RepaintExample(cardCache);
+   if(a.Atmosphere!=0||a.Motion!=0&&(a.FxMeter||a.FxCard))exampleCard.RepaintExample(cardCache);
    if(a.Motion!=0&&a.FxBar){if(barCache!=null)barCache.Dispose();barCache=Volt.SampleBar(a);}
    return;
   }
@@ -369,7 +369,7 @@ partial class Studio:Form{
  }
  protected override void OnPaint(PaintEventArgs e){surface.Paint(e,ClientSize,PaintStudio);}
  int At(MouseEventArgs e){return zones.FindIndex(z=>z.Box.Contains((int)(e.X/zoom),(int)(e.Y/zoom)));}
- protected override void OnMouseMove(MouseEventArgs e){DragHint(e);HoverAt(At(e));}
+ protected override void OnMouseMove(MouseEventArgs e){HoverAt(At(e));DragHint(e);}
  protected override void OnMouseLeave(EventArgs e){HoverAt(-1);}
  int pressed=-1;
  protected override void OnMouseDown(MouseEventArgs e){
@@ -414,7 +414,7 @@ partial class Studio:Form{
     for(int i=0;i<3;i++){f.glassTab=i;using(var b=new Bitmap(948,666))using(var g=Graphics.FromImage(b)){f.PaintStudio(g);b.Save("Glass"+i+".png");}}
     f.a=new Look();f.a.Glass=true;f.a.CardClear=24;f.a.Glow=24;f.a.TileClear=30;f.a.Winter=true;f.a.Shape=2;f.a.Gradient=true;f.a.Segments=false;f.a.Hidden="";f.a.Digits=2;
     f.message="Подключите устройство";
-    foreach(int page in new[]{9,10,11,12}){f.tab=page;f.dirty=true;using(var b=new Bitmap(948,666))using(var g=Graphics.FromImage(b)){f.PaintStudio(g);b.Save("New"+page+".png");}}
+    foreach(int page in new[]{-3,-2,9,10,11,12}){f.tab=page;f.dirty=true;using(var b=new Bitmap(948,666))using(var g=Graphics.FromImage(b)){f.PaintStudio(g);b.Save("New"+page+".png");}}
     f.a.Winter=false;f.a.Shape=0;f.a.Digits=0;
     f.MouseGuide();
     using(var b=new Bitmap(948,666))using(var g=Graphics.FromImage(b)){f.PaintStudio(g);}

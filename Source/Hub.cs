@@ -20,6 +20,7 @@ partial class Reader{
   try{
    using(var p=new Process()){
     p.StartInfo=new ProcessStartInfo(path,args){WorkingDirectory=Path.GetDirectoryName(path),UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,StandardOutputEncoding=Encoding.UTF8};
+    if(File.Exists(Path.Combine(Look.Root,"skip-g435")))p.StartInfo.EnvironmentVariables["VOLT_SKIP_G435"]="1";
     p.Start();var result=p.StandardOutput.ReadToEndAsync();
     if(!p.WaitForExit(args==""?8500:21000)){p.Kill();if(args=="")HubStatus="тайм-аут";return null;}
     if(p.ExitCode!=0||!result.Wait(1000))return null;
