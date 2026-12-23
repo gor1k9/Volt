@@ -86,7 +86,7 @@ partial class Volt:Form {
     logs[d.Id].Add(DateTime.UtcNow,d.Level,d.Charging);Low(d);
    }
   }catch(Exception ex){TraceFault("Опрос",ex);failed=true;if(!IsDisposed)strip.ClearReadings();}
-  finally{busy=false;if(!IsDisposed&&!stopping){SyncIcons();if(Visible)PaintCard();}}
+  finally{busy=false;if(!IsDisposed&&!stopping){Broadcast();SyncIcons();if(Visible)PaintCard();}}
  }
  void SyncIcons(){FitCard();strip.Sync();} void ShowMouseGuide(){
   try{Hide();System.Diagnostics.Process.Start(Path.Combine(Application.StartupPath,"VoltStudio.exe"),"--mouse");}
@@ -103,12 +103,13 @@ partial class Volt:Form {
    opt.Click+=delegate{foreach(ToolStripMenuItem t in intervals.DropDownItems)t.Checked=t==opt;range=intervals.DropDownItems.IndexOf(opt);Persist();Open(selected);};
    intervals.DropDownItems.Add(opt);
   }
+  intervals.DropDownOpening+=delegate{for(int i=0;i<intervals.DropDownItems.Count;i++)((ToolStripMenuItem)intervals.DropDownItems[i]).Checked=i==range;};
   menu.Items.Add(intervals);menu.Items.Add(new ToolStripSeparator());
   menu.Items.Add("Выйти из Volt",null,delegate{Stop();});
  }
  protected override void OnMouseMove(MouseEventArgs e){
   int x=(int)(e.X/scale),y=(int)(e.Y/scale);
-  Cursor=QuickHit(e,false)||Current()!=null&&Current().Id=="beast"&&y>=Height/scale-37?Cursors.Hand:Cursors.Default;
+  Cursor=PeriodAt(e)>=0||QuickHit(e,false)||Current()!=null&&Current().Id=="beast"&&y>=Height/scale-37?Cursors.Hand:Cursors.Default;
   y-=cfg.GraphShift();int pos=cfg.Has('G')&&x>=18&&x<=358&&y>=218&&y<=344?Math.Min(356,Math.Max(20,x)):-1;
   if(pos!=hover){hover=pos;PaintCard();}
  }
@@ -116,6 +117,9 @@ partial class Volt:Form {
  protected override void OnMouseUp(MouseEventArgs e){
   if(!ClientRectangle.Contains(e.Location)||(e.Button!=MouseButtons.Left&&e.Button!=MouseButtons.Right))return;
   if(e.Button==MouseButtons.Right){Hide();menu.Show(Cursor.Position);}
+  else if(PeriodAt(e)>=0){
+   range=PeriodAt(e);hover=-1;Persist();PaintCard();
+  }
   else if(QuickHit(e,true))return;
   else if(Current()!=null&&Current().Id=="beast"&&e.Y/scale>=Height/scale-37)ShowMouseGuide();
   else if(e.Y/scale<50&&devices.Count>1)MoveDevice(1);
@@ -132,7 +136,7 @@ partial class Volt:Form {
  readonly Timer dismiss=new Timer{Interval=75};
  int outside;
  protected override CreateParams CreateParams{get{var c=base.CreateParams;c.ExStyle|=0x80000|0x80;return c;}}
- protected override void Dispose(bool disposing){if(disposing){alertClock.Dispose();warning.Dispose();if(chooser!=null)chooser.Dispose();snowClock.Dispose();dismiss.Dispose();frost.Dispose();}base.Dispose(disposing);}
+ protected override void Dispose(bool disposing){if(disposing){dashboard.Dispose();alertClock.Dispose();warning.Dispose();if(chooser!=null)chooser.Dispose();snowClock.Dispose();dismiss.Dispose();frost.Dispose();}base.Dispose(disposing);}
  protected override void OnVisibleChanged(EventArgs e){
   base.OnVisibleChanged(e);
   snowClock.Enabled=Visible&&cfg.AnimateCard();
@@ -188,6 +192,7 @@ partial class Volt:Form {
   }
  }
  void Graph(Graphics g,History h,Device d){
+  PeriodRow(g);
   var now=h.Data.Count==0?updated:h.Data.Last().Time;
   int hours=spans[range],ahead=new[]{12,1,12,24}[range];
   var begin=now.AddHours(-hours);

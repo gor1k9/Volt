@@ -69,7 +69,7 @@ public partial class Look {
  public Color Get(int i){return ColorTranslator.FromHtml("#"+Paint[i]);}
  public bool Has(char k){return !Hidden.Contains(k);}
  public bool Allows(string k){return !Disabled.Split(',').Contains(k);}
- public int Block(char k){return !Has(k)?0:k=='G'?176:k=='B'?(Shape>=5?74:26):31;}
+ public int Block(char k){return !Has(k)?0:k=='G'?(PeriodButtons?210:176):k=='B'?(Shape>=5?74:26):31;}
  public int Height(){return 118+Order.Sum(k=>Block(k));}
  public int GraphShift(){return 108+Order.TakeWhile(k=>k!='G').Sum(k=>Block(k))-198;}
  public Color Power(int n,bool charging){return Get(charging?5:n<=Threshold?4:n<=Threshold*2?3:2);}

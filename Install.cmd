@@ -2,7 +2,7 @@
 setlocal EnableExtensions DisableDelayedExpansion
 chcp 65001 >nul
 cd /d "%~dp0" || exit /b 1
-title Volt 8.0 - gor1k9
+title Volt 8.1 - gor1k9
 set "base=%CD%"
 set "sys=%SystemRoot%\System32"
 set "ps=%sys%\WindowsPowerShell\v1.0\powershell.exe"
@@ -38,7 +38,7 @@ set "CARGO_ENCODED_RUSTFLAGS="
 set "out=%tool%\build"
 set "dest=%LOCALAPPDATA%\Programs\VoltTray"
 if /i "%~1"=="--test" set "dest=%tool%\test-install"
-echo Volt 8.0 от gor1k9
+echo Volt 8.1 от gor1k9
 echo Первый запуск загружает инструменты Rust и LLVM-MinGW и пакеты Cargo.
 echo Для старой сборки были предупреждения антивирусов. См. Source\SECURITY.md.
 if not exist "%csc%" goto fail
@@ -63,7 +63,7 @@ copy /y "%CARGO_TARGET_DIR%\release\batteryhub-json.exe" "%out%\" >nul || goto f
 cd /d "%base%\Source" || goto fail
 echo [3/4] Сборка Volt и Volt Studio
 for %%A in (Volt Studio) do (
-  "%csc%" /nologo /codepage:65001 /target:winexe /optimize+ /win32icon:Volt.ico /main:%%A "/out:%out%\%%A.exe" /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll FrostSuite.cs Updates.cs Hub.cs Style.cs Reader.cs Pads.cs Art.cs History.cs Volt.cs Strip.cs Install.cs Config.cs Studio.cs Frost.cs Design.cs ControlPanel.cs Audio.cs Hardware.cs GearPage.cs IceFrame.cs Adaptive.cs Effects.cs Widgets.cs BarTools.cs || goto fail
+  "%csc%" /nologo /codepage:65001 /target:winexe /optimize+ /win32icon:Volt.ico /main:%%A "/out:%out%\%%A.exe" /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll Overview.cs FrostSuite.cs Updates.cs Hub.cs Style.cs Reader.cs Pads.cs Art.cs History.cs Volt.cs Strip.cs Install.cs Config.cs Studio.cs Frost.cs Design.cs ControlPanel.cs Audio.cs Hardware.cs GearPage.cs IceFrame.cs Adaptive.cs Effects.cs Widgets.cs BarTools.cs || goto fail
 )
 move /y "%out%\Studio.exe" "%out%\VoltStudio.exe" >nul || goto fail
 for %%A in (Notices.txt BatteryHub-LICENSE.txt) do copy /y "%%A" "%out%\" >nul || goto fail
@@ -75,7 +75,7 @@ rem A process may exit while PowerShell reads Path. Match full names and rescan 
 if not exist "%dest%" mkdir "%dest%" || goto fail
 "%ps%" -NoProfile -Command "$ErrorActionPreference='Stop'; $names='Volt.exe','VoltStudio.exe','batteryhub-json.exe','Notices.txt','BatteryHub-LICENSE.txt';$id=[guid]::NewGuid().ToString();$done=@();try{foreach($n in $names){$p=Join-Path $env:dest $n;$source=Join-Path $env:out $n;$tmp=$p+'.'+$id+'.tmp';[IO.File]::Copy($source,$tmp);if((Get-FileHash -LiteralPath $source).Hash -ne (Get-FileHash -LiteralPath $tmp).Hash){throw $n};if([IO.File]::Exists($p)){[IO.File]::Replace($tmp,$p,$p+'.'+$id+'.bak')}else{[IO.File]::Move($tmp,$p)};$done+=$p}}catch{foreach($p in $done){$bak=$p+'.'+$id+'.bak';if([IO.File]::Exists($bak)){[IO.File]::Replace($bak,$p,$null)}else{[IO.File]::Delete($p)}};throw};foreach($p in $done){[IO.File]::Delete($p+'.'+$id+'.bak')}" || goto fail
 if /i "%~1"=="--test" exit /b 0
-"%ps%" -NoProfile -Command "$ErrorActionPreference='Stop';$exe=Join-Path $env:dest 'Volt.exe';$q=[char]34+$exe+[char]34;$key=[Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Software\Microsoft\Windows\CurrentVersion\Uninstall\VoltTray');$props=@{DisplayName='Volt';DisplayVersion='8.0.0';DisplayIcon=$exe;InstallLocation=$env:dest;UninstallString=$q+' --uninstall';NoModify=1;NoRepair=1};foreach($k in $props.Keys){$key.SetValue($k,$props[$k])};$key.Close();[Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Software\Microsoft\Windows\CurrentVersion\Run').SetValue('VoltTray',$q);$shell=New-Object -ComObject WScript.Shell;foreach($n in 'Volt','Volt Studio'){$s=$shell.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Programs')) ($n+'.lnk')));$s.TargetPath=Join-Path $env:dest ($n.Replace(' ','')+'.exe');if($n -eq 'Volt'){$s.Arguments='--open'};$s.WorkingDirectory=$env:dest;$s.Save()}" || goto fail
+"%ps%" -NoProfile -Command "$ErrorActionPreference='Stop';$exe=Join-Path $env:dest 'Volt.exe';$q=[char]34+$exe+[char]34;$key=[Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Software\Microsoft\Windows\CurrentVersion\Uninstall\VoltTray');$props=@{DisplayName='Volt';DisplayVersion='8.1.0';DisplayIcon=$exe;InstallLocation=$env:dest;UninstallString=$q+' --uninstall';NoModify=1;NoRepair=1};foreach($k in $props.Keys){$key.SetValue($k,$props[$k])};$key.Close();[Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Software\Microsoft\Windows\CurrentVersion\Run').SetValue('VoltTray',$q);$shell=New-Object -ComObject WScript.Shell;foreach($n in 'Volt','Volt Studio'){$s=$shell.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Programs')) ($n+'.lnk')));$s.TargetPath=Join-Path $env:dest ($n.Replace(' ','')+'.exe');if($n -eq 'Volt'){$s.Arguments='--open'};$s.WorkingDirectory=$env:dest;$s.Save()}" || goto fail
 endlocal
 "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "$ErrorActionPreference='Stop'; $dir=Join-Path $env:LOCALAPPDATA 'Programs\VoltTray'; $app=Start-Process -FilePath (Join-Path $dir 'Volt.exe') -WorkingDirectory $dir -PassThru; if ($app.WaitForExit(5000)) {throw ('Volt exited with code '+$app.ExitCode)}; $evt=[Threading.EventWaitHandle]::OpenExisting('Local\VoltTrayQuitV4'); $evt.Dispose(); Write-Host ('Volt PID '+$app.Id)" || goto fail
 echo Готово. Настройки находятся в меню Пуск — Volt Studio.

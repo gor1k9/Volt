@@ -232,7 +232,7 @@ partial class Volt {
   }
  }
  void Diagnostics(){
-  string info="Volt 8.0 Frost   ·   "+(Look.Windows10?"Windows 10":"Windows")+"   ·   "+(Environment.Is64BitOperatingSystem?"x64":"x86")+
+  string info="Volt 8.1 Frost   ·   "+(Look.Windows10?"Windows 10":"Windows")+"   ·   "+(Environment.Is64BitOperatingSystem?"x64":"x86")+
    "\r\nПроверок за сеанс: "+scans+"   ·   интервал "+timer.Interval/1000+" с   ·   память "+Environment.WorkingSet/1048576+" МБ"+
    "\r\nРежим совместимости: "+(cfg.SafeTray?"да":"нет")+"   ·   тихий режим: "+(Quiet?"активен":"неактивен")+
    "\r\nМодуль устройств: "+(Reader.HubStatus??"ожидание")+"   ·   последняя ошибка: "+lastError+

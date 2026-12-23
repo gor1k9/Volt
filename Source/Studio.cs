@@ -13,7 +13,7 @@ partial class Studio:Form{
  [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h,int id,ref int value,int size);
  static Color Hex(string v){return ColorTranslator.FromHtml("#"+v);}
  static Color canvas=Hex("101114"),tile=Hex("1B1D22"),faint=Hex("A1A7B3"),bright=Hex("F4F5F7"),accent=Hex("85E8C3"),stroke=Hex("31353B");
- Look a=Look.Load();int tab,example,hover=-1,focus=-1;
+ Look a=Look.Load();int tab=Home,example,hover=-1,focus=-1;
  float zoom;bool modified;string note="";
  string[] types={"mouse","audio","pad","keyboard","buds","phone","mic","speaker","watch","pen","bt","battery"};
  string[] names={"Мыши","Наушники","Геймпады","Клавиатуры","Вкладыши","Телефоны","Микрофоны","Колонки","Часы","Стилусы","Bluetooth","Другие"};
@@ -23,8 +23,9 @@ partial class Studio:Form{
  Graphics g;
  Studio(bool test){
   frames.Tick+=delegate{if(WindowState!=FormWindowState.Minimized&&Visible)Invalidate();};
+  if(!test)InitOverview();
   MonitorDevices();LoadProfiles();SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.Opaque,true);
-  Text="Volt Studio   •   Настройки интерфейса";BackColor=canvas;DoubleBuffered=false;StartPosition=FormStartPosition.CenterScreen;
+  Text="Volt Studio 8.1   •   Настройки интерфейса";BackColor=canvas;DoubleBuffered=false;StartPosition=FormStartPosition.CenterScreen;
   FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;
   using(var painter=CreateGraphics())zoom=test?1:Math.Min(painter.DpiX/96f,Math.Min((Screen.PrimaryScreen.WorkingArea.Height-72)/666f,(Screen.PrimaryScreen.WorkingArea.Width-24)/948f));
   ClientSize=new Size((int)Math.Ceiling(948*zoom),(int)Math.Ceiling(666*zoom));
@@ -150,7 +151,7 @@ partial class Studio:Form{
    if(i<3)Button("↓",408,y,42,42,()=>Swap(i,i+1));
   }
   Check("Время обновления рядом с процентом",32,449,418,a.Stamp,()=>a.Stamp=!a.Stamp);
-  TextAt("Интервал графика",32,508,14,faint);
+  Button("Кнопки периода",32,498,199,34,()=>{a.PeriodButtons=!a.PeriodButtons;Changed();},a.PeriodButtons);
   Button(a.Forecast?"Прогноз включён":"Прогноз выключен",240,498,210,34,()=>{a.Forecast=!a.Forecast;Changed();},a.Forecast);
   for(int j=0;j<4;j++){int i=j;Button(new[]{"±12 ч","1 час","24 часа","7 дней"}[i],32+107*i,536,97,40,()=>{a.Period=i;Changed();},a.Period==i);}
  }
@@ -206,7 +207,7 @@ partial class Studio:Form{
   cardCache=card;barCache=bar;dirty=false;renders++;
  }
  protected override void Dispose(bool disposing){
-  if(disposing){if(exampleCard!=null)exampleCard.Dispose();changes.Dispose();frames.Dispose();if(sky!=null)sky.Dispose();surface.Dispose();if(cardCache!=null)cardCache.Dispose();if(barCache!=null)barCache.Dispose();}
+  if(disposing){if(exampleCard!=null)exampleCard.Dispose();overviewClock.Dispose();changes.Dispose();frames.Dispose();if(sky!=null)sky.Dispose();surface.Dispose();if(cardCache!=null)cardCache.Dispose();if(barCache!=null)barCache.Dispose();}
   base.Dispose(disposing);
  }
  void HoverAt(int next){
@@ -342,6 +343,7 @@ partial class Studio:Form{
  }
  void PaintStudio(Graphics graph){
   zones.Clear();g=graph;SetTheme();
+  overviewClock.Enabled=liveEnabled&&Visible&&tab==Home;
   frames.Enabled=Visible&&(a.Atmosphere!=0||a.Winter||tab==12||a.Moving()||tab==-1&&a.Motion!=0);
   bool active=a.Glass&&surface.Enabled;
   g.Clear(active?Color.FromArgb(255*(100-a.EditorClear)/100,canvas):canvas);
@@ -351,16 +353,17 @@ partial class Studio:Form{
   if(a.FxStudio)using(var wash=Frost.Path(0,0,948,666,3))Prism.Wash(g,a,wash,a.Intensity);
   Box(32,23,39,39,accent,12);
   using(var pen=new Pen(canvas,3){LineJoin=LineJoin.Round})g.DrawPolygon(pen,new[]{new Point(54,30),new Point(43,44),new Point(51,44),new Point(48,55),new Point(61,40),new Point(53,40)});
-  TextAt("Volt  ·  Frost",83,23,23,bright,true);
+  TextAt("Volt 8.1 Frost",83,23,21,bright,true);
   Button("Управление",247,24,137,36,OpenControls,tab>=11);
   Button("Стекло",396,24,99,36,()=>{tab=8;focus=hover=-1;Invalidate();},tab==8);
   Button("Проверка заряда",507,24,154,36,MouseGuide,tab==6);
   Button("Вернуть исходные",673,24,154,36,()=>{a=new Look();Changed();});
   Button("❄ Снег",839,24,81,36,()=>{a.Winter=!a.Winter;Changed();},a.Winter);
-  for(int j=0;j<8;j++){int i=j;Button(new[]{"Цвета","Карточка","Виджеты","Устройства","Стиль","Панель","Поведение","Профили"}[j],32+112*i,85,104,40,()=>{tab=i;focus=-1;Invalidate();},tab==j||(j==4&&(tab==9||tab==-1))||(j==2&&tab==-2)||(j==0&&tab==10));}
+  Button("Обзор",32,85,89,40,()=>{tab=Home;focus=-1;RefreshOverview();Invalidate();},tab==Home);
+  for(int j=0;j<8;j++){int i=j;Button(new[]{"Цвета","Карточка","Виджеты","Устройства","Стиль","Панель","Поведение","Профили"}[j],130+99*i,85,94,40,()=>{tab=i;focus=-1;Invalidate();},tab==j||(j==4&&(tab==9||tab==-1))||(j==2&&tab==-2)||(j==0&&tab==10));}
 
-  if(tab==-3)FrostPage();else if(tab==-1)FxPage();else if(tab==-2)QuickPage();else if(tab==0)Palette();else if(tab==1)Blocks();else if(tab==2)Widgets();else if(tab==3)Devices();else if(tab==4)Details();else if(tab==5)BarOptions();else if(tab==6)Motion();else if(tab==7)Profiles();else if(tab==9)MeterPage();else if(tab==10)ThemePage();else if(tab>=11)DevicesLeft();else GlassPage();
-  if(tab==6)PowerPage();else if(tab==11)GearRight();else if(tab>=12)MediaPage();else Preview();
+  if(tab==Home)Overview();else if(tab==-3)FrostPage();else if(tab==-1)FxPage();else if(tab==-2)QuickPage();else if(tab==0)Palette();else if(tab==1)Blocks();else if(tab==2)Widgets();else if(tab==3)Devices();else if(tab==4)Details();else if(tab==5)BarOptions();else if(tab==6)Motion();else if(tab==7)Profiles();else if(tab==9)MeterPage();else if(tab==10)ThemePage();else if(tab>=11)DevicesLeft();else GlassPage();
+  if(tab!=Home){if(tab==6)PowerPage();else if(tab==11)GearRight();else if(tab>=12)MediaPage();else Preview();}
   using(var pen=new Pen(stroke))g.DrawLine(pen,32,608,916,608);
   TextAt(tab>=11?"Настройки мыши записываются отдельно. «Применить» сохраняет тему.":note==""?"Изменения вступят в силу после применения.":note,32,628,14,modified?faint:accent);
   Button(tab>=11?"Отмена темы":"Отменить",637,618,118,38,()=>{a=Look.Load();UpdateSurface();dirty=true;modified=false;note="";Invalidate();});
@@ -409,6 +412,16 @@ partial class Studio:Form{
    if(!legacy.UseHover(true))throw new Exception("Windows 10 hover opt-in");
    Volt.CheckPopupPolicy();Volt.CheckFrost();if(Reorder("DHM",0,2)!="HMD")throw new Exception("Drag");
    using(var f=new Studio(true)){
+    f.live=Volt.TestOverview();
+    using(var bitmap=new Bitmap(948,666))using(var graphics=Graphics.FromImage(bitmap)){
+     f.PaintStudio(graphics);
+     f.zones.First(z=>z.Box.X==502&&z.Box.Y==481).Do();
+     if(f.a.FirstDevice!="test")throw new Exception("Pin");
+     f.PaintStudio(graphics);
+     f.zones.First(z=>z.Box.X==702&&z.Box.Y==481).Do();
+     if(!f.a.Excluded.Contains("test")||f.a.FirstDevice!="")throw new Exception("Hide");
+     f.live=null;f.PaintStudio(graphics);f.a=new Look();f.dirty=true;
+    }
     for(int i=0;i<8;i++){f.tab=i;f.example=i%5;f.dirty=true;if(i==4){f.a.Segments=true;f.a.Grid=true;f.a.AccentNumber=true;}if(i==5){f.a.Rings=true;f.a.Separators=true;f.a.Strong=true;}using(var b=new Bitmap(948,666))using(var g=Graphics.FromImage(b)){f.PaintStudio(g);b.Save("Studio"+i+".png");}}
     f.tab=8;f.example=0;f.dirty=true;
     for(int i=0;i<3;i++){f.glassTab=i;using(var b=new Bitmap(948,666))using(var g=Graphics.FromImage(b)){f.PaintStudio(g);b.Save("Glass"+i+".png");}}
@@ -427,8 +440,8 @@ partial class Studio:Form{
     using(var buffer=new Bitmap(948,666))for(int j=0;j<100;j++){f.hover=j%8;using(var g=Graphics.FromImage(buffer))f.PaintStudio(g);}
     if(was!=f.renders)throw new Exception("Cache missed");
     Console.WriteLine("100 redraws, 0 preview rebuilds");
-    f.a.Order="GITB";f.a.Hidden="BT";f.a.Links=true;f.a.Rings=true;f.a.Zoom=115;
-    using(var b=Volt.Example(f.a,"pad",9,false)){if(b.Height!=325)throw new Exception();b.Save("Order.png");}
+    f.a.PeriodButtons=true;f.a.Order="GITB";f.a.Hidden="BT";f.a.Links=true;f.a.Rings=true;f.a.Zoom=115;
+    using(var b=Volt.Example(f.a,"pad",9,false)){if(b.Height!=359)throw new Exception();b.Save("Order.png");}
     for(int i=0;i<16;i++){f.a.Hidden=new string("TBIG".Where((c,j)=>(i&(1<<j))!=0).ToArray());using(var b=Volt.Example(f.a,"audio",83,true)){if(b.Height!=f.a.Height())throw new Exception();}}
    }return;
   }

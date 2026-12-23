@@ -11,11 +11,11 @@ using System.Windows.Forms;
 using System.Text.RegularExpressions;
 
 partial class Volt {
- const string previous="e19979ccb53e9afb7759e88e50953dfeabb88285";
+ const string previous="8ab3708bcc2a6b565f30f1cd9b6c1f02de46a7df";
  const string api="https://api.github.com/repos/gor1k9/Volt/";
  static string ReadText(string url){
   var request=(HttpWebRequest)WebRequest.Create(url);
-  request.UserAgent="Volt-Frost/8.0";request.Timeout=15000;request.ReadWriteTimeout=15000;
+  request.UserAgent="Volt-Frost/8.1";request.Timeout=15000;request.ReadWriteTimeout=15000;
   using(var response=request.GetResponse())
   using(var reader=new StreamReader(response.GetResponseStream()))return reader.ReadToEnd();
  }
@@ -37,7 +37,7 @@ partial class Volt {
    string sha=await Task.Run(()=>TestedHead());
    string version=await Task.Run(()=>ReadText("https://raw.githubusercontent.com/gor1k9/Volt/"+sha+"/Source/VERSION").Trim());
    if(stopping||(!manual&&(Quiet||!optionsLocal.Updates)))return;
-   if(new Version(version)<=new Version("8.0.0")){
+   if(new Version(version)<=new Version("8.1.0")){
     if(manual)MessageBox.Show("Новых проверенных версий нет.","Volt Frost");
     return;
    }
@@ -48,7 +48,7 @@ partial class Volt {
  async void Rollback(){
   if(checking||stopping)return;
   checking=true;
-  try{await Offer(previous,"Вернуться к Volt 7.4");}
+  try{await Offer(previous,"Вернуться к Volt 8.0");}
   catch(Exception e){TraceFault("Откат",e);MessageBox.Show(e.Message,"Volt");}
   finally{checking=false;}
  }

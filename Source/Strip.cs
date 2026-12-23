@@ -90,6 +90,7 @@ partial class Volt {
    items=host.devices.Where(x=>x.Online&&!cfg.Excluded.Contains(x.Id)&&cfg.Allows(x.Kind)&&(showUsb||x.Level>=0)).ToList();
    if(host.floating&&(!flyby||!items.Any(x=>x.Id==host.selected)))host.Hide();
    if(cfg.SortLow)items=items.OrderBy(x=>x.Level<0?101:x.Level).ToList();
+   if(!string.IsNullOrEmpty(cfg.FirstDevice))items=items.OrderByDescending(d=>d.Id==cfg.FirstDevice).ToList();
    if(items.Count==0)items.Add(new Device{Id="",Name="Volt",Kind="volt",Link=""});
    first=Math.Min(first,Math.Max(0,items.Count-slots));Place();
   }
