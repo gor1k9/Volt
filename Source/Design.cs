@@ -111,15 +111,15 @@ partial class Studio{
    sky=new Bitmap((int)Math.Ceiling(948*zoom),ClientSize.Height,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
    using(var bg=Graphics.FromImage(sky)){
     bg.ScaleTransform(zoom,zoom);
-    if(a.Glass)Frost.Aurora(bg,new Rectangle(0,0,948,666),a,a.Glow);
-    if(a.Winter)IceFrame.Draw(bg,948,666,130);
-    if(a.Winter)using(var veil=new LinearGradientBrush(new Rectangle(0,0,948,666),Color.FromArgb(72,22,76,137),Color.FromArgb(12,accent),65))bg.FillRectangle(veil,0,0,948,666);
+    if(a.Glass)Frost.Aurora(bg,new Rectangle(0,0,948,StudioHeight),a,a.Glow);
+    if(a.Winter)IceFrame.Draw(bg,948,StudioHeight,130);
+    if(a.Winter)using(var veil=new LinearGradientBrush(new Rectangle(0,0,948,StudioHeight),Color.FromArgb(72,22,76,137),Color.FromArgb(12,accent),65))bg.FillRectangle(veil,0,0,948,StudioHeight);
    }
    skyKey=key;
   }
-  g.DrawImage(sky,new Rectangle(0,0,948,666));
-  a.SkyLight(g,948,666);
-  if(a.Winter)Flurry.Draw(g,948,666,136,0);
+  g.TranslateTransform(0,-TopInset);g.DrawImage(sky,new Rectangle(0,0,948,StudioHeight));
+  a.SkyLight(g,948,StudioHeight);
+  if(a.Winter)Flurry.Draw(g,948,StudioHeight,136,0);g.TranslateTransform(0,TopInset);
  }
  void Choice(string[] labels,int y,int selected,Action<int> set){
   int w=(418+8)/labels.Length;

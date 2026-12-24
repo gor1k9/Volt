@@ -100,7 +100,7 @@ partial class Volt {
  internal static OverviewData TestOverview(){
   var h=new History(null);var now=DateTime.UtcNow;
   for(int i=0;i<=48;i++)h.Add(now.AddMinutes((i-48)*30),100-i,false);
-  var sample=OverviewItem.From(new Device{Id="test",Kind="mouse",Link="Bluetooth",Name="Mouse",Level=52},h);
+  var sample=OverviewItem.From(new Device{Id="test",Kind="mouse",Link="Bluetooth",Name="WLmouse Beast X",Level=52},h);
   var data=new OverviewData{Time=now,Seconds=60};
   data.Items.Add(sample);
   string key=OverviewBus.Channel+Guid.NewGuid().ToString("N");
@@ -149,7 +149,9 @@ partial class Studio {
   int pages=Math.Max(1,(list.Count+3)/4);sheet=Math.Min(sheet,pages-1);
   var visible=list.Skip(sheet*4).Take(4).ToList();
   var active=visible.FirstOrDefault(x=>x.Id==selectedLive)??visible.FirstOrDefault();
-  TextAt("Подключено  ·  "+list.Count,32,149,21,bright,true);
+  TextAt("Мои устройства",32,135,20,bright,true);
+  Box(209,137,35,23,Color.FromArgb(38,accent),9);
+  TextAt(list.Count.ToString(),226,139,14,accent,true,true);
   if(pages>1){
    Button("‹",301,147,40,32,()=>{sheet=(sheet+pages-1)%pages;Invalidate();});
    TextAt((sheet+1)+" / "+pages,376,153,14,faint,false,true);
@@ -158,54 +160,83 @@ partial class Studio {
   if(active==null){
    Box(32,196,418,286,tile,16);
    TextAt(live==null?"Ожидание Volt":live.Failed?"Ошибка чтения":"Нет подключённых устройств",54,232,19,bright,true);
-   TextAt(live==null?"Запустите Volt 8.2 из меню «Пуск».":"Подключите или разбудите устройство.",54,280,15,faint);
+   TextAt(live==null?"Запустите Volt 8.3 из меню «Пуск».":"Подключите или разбудите устройство.",54,280,15,faint);
    TextAt("Затем нажмите правой кнопкой по значку",54,316,15,faint);
    TextAt("на панели задач и выберите «Обновить».",54,339,15,faint);
    Button("Открыть оформление",54,402,210,41,()=>{tab=0;Invalidate();},true);
    Preview();
   }else{
    for(int i=0;i<visible.Count;i++){
-    var d=visible[i];int y=194+76*i;
-    bool hot=Zone(32,y,418,68,()=>{selectedLive=d.Id;Invalidate();});
-    Box(32,y,418,68,hot?Hex("32363F"):tile,13);
-    if(d==active)Box(32,y,418,68,accent,13,true);
-    var color=d.Level<0?faint:a.Power(d.Level,d.Charging);
-    OverviewText((a.FirstDevice==d.Id?"★  ":"")+d.Name,46,y+7,295,16,bright,true);
-    OverviewText(d.Link+(d.Charging?"  ·  Зарядка":""),46,y+31,295,13,faint);
-    OverviewText(d.Percent,348,y+12,98,20,color,true);
-    Box(49,y+54,384,5,stroke,2);
-    if(d.Level>0)Box(49,y+54,Math.Max(4,384*d.Level/100),5,color,2);
+    var d=visible[i];int y=177+79*i;
+    bool hot=Zone(32,y,413,70,()=>{selectedLive=d.Id;Invalidate();});
+    var color=d.Level<0?faint:BlendInk(a.Power(d.Level,d.Charging),bright,19);
+    Box(32,y,413,70,Surface(hot?11:5),15);
+    if(d==active){
+     Box(32,y,413,70,Color.FromArgb(24,accent),15);
+     Box(32,y,413,70,Color.FromArgb(149,accent),15,true);
+    }
+    Box(47,y+14,42,42,Color.FromArgb(24,d==active?accent:bright),13);
+    Volt.DeviceIcon(g,d.Kind,d==active?accent:bright,68,y+35);
+    OverviewText((a.FirstDevice==d.Id?"★  ":"")+d.Name,100,y+10,230,16,bright,true);
+    OverviewText(d.Link+(d.Charging?"  ·  Зарядка":""),100,y+33,226,13,faint);
+    OverviewText(d.Percent,348,y+17,95,20,color,true);
+    if(d.Level>=0){
+     Box(103,y+57,315,4,Surface(16),2);
+     if(d.Level>0)Box(103,y+57,Math.Max(4,315*d.Level/100),4,color,2);
+    }
    }
    LiveChart(active);
   }
-  TextAt(live==null?"Данные появятся после первого опроса":"Последний опрос  "+live.Time.ToLocalTime().ToString("HH:mm:ss")+"     ·     Интервал  "+live.Seconds+" с",32,504,14,faint);
-  Button("Эффекты Frost",32,548,143,40,()=>{tab=-3;Invalidate();},true);
-  Button("Виджеты",183,548,115,40,()=>{tab=-2;onBar=true;Invalidate();});
-  Button("Индикатор",306,548,144,40,()=>{tab=9;Invalidate();});
+  TextAt(live==null?"Данные появятся после первого опроса":"Последний опрос  "+live.Time.ToLocalTime().ToString("HH:mm:ss")+"     ·     Интервал  "+live.Seconds+" с",34,501,14,faint);
+  Button("Эффекты Frost",32,550,143,42,()=>Navigate(-3));
+  Button("Виджеты",183,550,115,42,()=>{tab=-2;onBar=true;Invalidate();});
+  Button("Индикатор",306,550,139,42,()=>{tab=9;Invalidate();});
  }
  void LiveChart(OverviewItem d){
-  Box(480,147,440,449,tile,17);
-  OverviewText(d.Name,502,164,396,18,bright,true);
-  TextAt("ЗАРЯД   /   24 ЧАСА",502,208,12,accent,true);
+  Box(466,133,454,465,Surface(5),21);
+  Box(466,133,454,465,Color.FromArgb(22,bright),21,true);
+  OverviewText(d.Name,490,152,299,18,bright,true);
+  var ink=d.Level<0?faint:BlendInk(a.Power(d.Level,d.Charging),bright,22);
+  TextAt(d.Percent,488,179,41,bright,true);
+  var ring=new RectangleF(804,161,80,80);
+  using(var pen=new Pen(Surface(14),7))g.DrawEllipse(pen,ring);
+  if(d.Level>0)using(var pen=new Pen(ink,7){StartCap=System.Drawing.Drawing2D.LineCap.Round,EndCap=System.Drawing.Drawing2D.LineCap.Round})g.DrawArc(pen,ring,-90,3.6f*d.Level);
+  Volt.DeviceIcon(g,d.Kind,ink,844,201);
+  OverviewText(d.Summary,490,235,311,14,faint);
+  using(var rule=new Pen(Color.FromArgb(27,bright)))g.DrawLine(rule,492,273,894,273);
+  TextAt("За 24 часа",492,290,16,bright,true);
   if(d.Min>=0){
-   TextAt("Мин. "+d.Min+"%     Макс. "+d.Max+"%",502,236,20,bright,true);
-   for(int i=0;i<=2;i++){
-    int y=284+i*53;
-    using(var pen=new Pen(stroke))g.DrawLine(pen,548,y,891,y);
-    TextAt((100-i*50)+"",504,y-9,12,faint);
+   TextAt("Мин. "+d.Min+"%     Макс. "+d.Max+"%",676,293,14,faint);
+   for(int i=0;i<3;i++){
+    int y=334+i*46;
+    using(var pen=new Pen(Color.FromArgb(32,bright)))g.DrawLine(pen,532,y,891,y);
+    TextAt((100-i*50)+"",493,y-9,12,faint);
    }
-   PointF prev=PointF.Empty;
-   using(var pen=new Pen(accent,2.5f))
-   using(var brush=new SolidBrush(accent))
-   for(int i=0;i<d.Levels.Length;i++){
-    var point=new PointF(548+343*(1-d.Minutes[i]/1440f),390-1.06f*d.Levels[i]);
-    if(i>0&&d.Minutes[i-1]-d.Minutes[i]<=4)g.DrawLine(pen,prev,point);
-    else g.FillEllipse(brush,point.X-3,point.Y-3,6,6);
-    prev=point;
+   var run=new List<PointF>();
+   using(var line=new Pen(accent,2.5f){LineJoin=System.Drawing.Drawing2D.LineJoin.Round})
+   using(var area=new System.Drawing.Drawing2D.LinearGradientBrush(new Rectangle(530,329,365,100),Color.FromArgb(95,accent),Color.FromArgb(3,accent),90f))
+   using(var point=new SolidBrush(accent)){
+    for(int i=0;i<d.Levels.Length;i++){
+     var p=new PointF(532+359*(1-d.Minutes[i]/1440f),426-.92f*d.Levels[i]);
+     run.Add(p);
+     bool end=i==d.Levels.Length-1;
+     if(!end&&d.Minutes[i]-d.Minutes[i+1]<=4)continue;
+     if(run.Count>1){
+      var poly=run.ToList();poly.Add(new PointF(p.X,426));poly.Add(new PointF(run[0].X,426));
+      g.FillPolygon(area,poly.ToArray());g.DrawLines(line,run.ToArray());
+     }else g.FillEllipse(point,p.X-2,p.Y-2,4,4);
+     if(end){
+      using(var glow=new SolidBrush(Color.FromArgb(48,accent)))g.FillEllipse(glow,p.X-9,p.Y-9,18,18);
+      g.FillEllipse(point,p.X-4,p.Y-4,8,8);
+     }
+     run.Clear();
+    }
    }
-   TextAt("−24 ч",548,400,13,faint);TextAt("Сейчас",850,400,13,faint);
-  }else TextAt("Устройство не передаёт заряд",502,272,17,faint);
-  OverviewText(d.Summary,502,437,397,15,bright,true);
+   TextAt("−24 ч",532,438,13,faint);TextAt("−12 ч",695,438,13,faint);TextAt("Сейчас",849,438,13,faint);
+  }else{
+   IconAt("\uE9D2",692,361,30,faint);
+   TextAt("Устройство не передаёт заряд",692,393,16,faint,false,true);
+  }
   bool first=a.FirstDevice==d.Id;
   Button(first?"Открепить":"Показывать первым",502,481,191,39,()=>{
    a.FirstDevice=first?"":d.Id;
@@ -218,6 +249,6 @@ partial class Studio {
    else{a.Excluded.Add(d.Id);if(first)a.FirstDevice="";}
    Changed();
   });
-  OverviewText(!a.Allows(d.Kind)?"Включите категорию во вкладке «Устройства».":d.Level<0&&!a.Usb?"Включите показ устройств без заряда.":"Сохраните выбор кнопкой «Применить».",502,543,393,14,faint);
+  OverviewText(!a.Allows(d.Kind)?"Включите категорию во вкладке «Устройства».":d.Level<0&&!a.Usb?"Включите показ устройств без заряда.":"Порядок и видимость на панели задач",502,543,393,14,faint);
  }
 }

@@ -1,4 +1,4 @@
-﻿Volt 8.2 Frost и Volt Studio • Windows x64
+﻿Volt 8.3 Frost и Volt Studio • Windows x64
 Лицензионные сведения о batteryhub-json (BatteryHub 2.9.0)
 Авторы BatteryHub — ferloom и участники BatteryHub. Лицензия GPL-3.0-or-later.
 https://github.com/ferloom/Wireless-Device-Battery-Monitor

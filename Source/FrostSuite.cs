@@ -83,7 +83,7 @@ public partial class Look {
 partial class Studio {
  int dragRow=-1;
  int RowAt(MouseEventArgs e){
-  int y=(int)(e.Y/zoom),x=(int)(e.X/zoom)-Rail;
+  int y=(int)(e.Y/zoom)-TopInset,x=(int)(e.X/zoom)-Rail;
   if(x<32||x>349)return -1;
   if(tab==1&&y>=228&&y<444)return (y-228)/54;
   if(tab==-2&&y>=207&&y<207+56*(onBar?a.BarTools:a.Tools).Length)return (y-207)/56;
@@ -233,7 +233,7 @@ partial class Volt {
   }
  }
  void Diagnostics(){
-  string info="Volt 8.2 Frost   ·   "+(Look.Windows10?"Windows 10":"Windows")+"   ·   "+(Environment.Is64BitOperatingSystem?"x64":"x86")+
+  string info="Volt 8.3 Frost   ·   "+(Look.Windows10?"Windows 10":"Windows")+"   ·   "+(Environment.Is64BitOperatingSystem?"x64":"x86")+
    "\r\nПроверок за сеанс: "+scans+"   ·   интервал "+timer.Interval/1000+" с   ·   память "+Environment.WorkingSet/1048576+" МБ"+
    "\r\nРежим совместимости: "+(cfg.SafeTray?"да":"нет")+"   ·   тихий режим: "+(Quiet?"активен":"неактивен")+
    "\r\nМодуль устройств: "+(Reader.HubStatus??"ожидание")+"   ·   последняя ошибка: "+lastError+
@@ -350,7 +350,7 @@ partial class Volt {
  internal static void CheckFrost(){
   var a=Look.Parse("{\"Shape\":6,\"Accents\":{\"a\":\"ABCDEF-FFFFFF\",\"b\":\"?\"}}");
   if(a.Accents.Count!=1||a.Block('B')!=74||IntervalFor(60,true,9,false)!=120||IntervalFor(10,true,9,true)!=10)throw new Exception("Frost config");
-  if(!Newer("8.2.1")||Newer("8.2.0")||Newer("8.1.0")||Newer("dev")||Newer(null))throw new Exception("Update policy");
+  if(!Newer("8.3.1")||Newer("8.3.0")||Newer("8.1.0")||Newer("dev")||Newer(null))throw new Exception("Update policy");
   var seen=new HashSet<string>();var d=new Device{Id="a",Level=10};
   if(ShouldWarn(seen,d,15,false)||!ShouldWarn(seen,d,15,true)||ShouldWarn(seen,d,15,true))throw new Exception("Alert policy");
   d.Charging=true;if(ShouldWarn(seen,d,15,true)||seen.Count!=0)throw new Exception("Reset");

@@ -50,7 +50,7 @@ partial class Volt {
  }
 }
 partial class Studio {
- const int Rail=226,StudioWidth=948+Rail;
+ const int Rail=252,StudioWidth=948+Rail,TopInset=45,StudioHeight=780;
  const int PerDevice=-5,GamesPage=-6,RadioPage=-7,UpgradePage=-8;
  static readonly int[] Routes={Home,11,14,3,PerDevice,GamesPage,RadioPage,1,2,-2,5,6,0,10,4,9,8,-1,-3,7,UpgradePage};
  static readonly string[] Titles={
@@ -71,43 +71,56 @@ partial class Studio {
   ReadServices();Invalidate();
   if(tab==14&&!loading&&!Pending&&gear.Count==0)await ScanGear();
  }
+ static Color BlendInk(Color a,Color b,int amount){
+  return Color.FromArgb((a.R*(100-amount)+b.R*amount)/100,(a.G*(100-amount)+b.G*amount)/100,(a.B*(100-amount)+b.B*amount)/100);
+ }
+ Color Surface(int level){return BlendInk(canvas,bright,level);}
+ void IconAt(string glyph,float x,float y,float size,Color color){
+  using(var f=new Font("Segoe MDL2 Assets",size,GraphicsUnit.Pixel))
+  using(var brush=new SolidBrush(color))
+  using(var sf=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center})
+   g.DrawString(glyph,f,brush,new PointF(x,y),sf);
+ }
+ void Shortcut(int x,int w,string icon,string label,Action call,bool active=false){
+  bool hot=Zone(x,59,w,46,call);
+  if(hot||active)Box(x,59,w,46,Color.FromArgb(hot?37:21,accent),11);
+  IconAt(icon,x+22,82,17,accent);
+  TextAt(label,x+40,72,14,hot||active?accent:bright,active);
+ }
  void DrawSidebar(){
   int index=SideIndex();
-  using(var bg=new SolidBrush(Color.FromArgb(245,tile)))g.FillRectangle(bg,-Rail,0,Rail,666);
-  using(var pen=new Pen(stroke))g.DrawLine(pen,0,0,0,666);
-  Box(16-Rail,12,30,30,accent,9);
-  using(var pen=new Pen(canvas,2.5f))g.DrawLines(pen,new[]{new Point(34-Rail,18),new Point(25-Rail,28),new Point(36-Rail,28),new Point(28-Rail,37)});
-  TextAt("Volt",56-Rail,10,22,bright,true);
-  TextAt("FROST   8.2",120-Rail,18,12,accent,true);
-  int y=47;
-  using(var icon=new Font("Segoe MDL2 Assets",14,GraphicsUnit.Pixel))
+  using(var bg=new SolidBrush(BlendInk(canvas,Color.Black,25)))g.FillRectangle(bg,-Rail,-TopInset,Rail,StudioHeight);
+  using(var pen=new Pen(Color.FromArgb(26,bright)))g.DrawLine(pen,0,-TopInset,0,StudioHeight-TopInset);
+  int left=23-Rail;
+  using(var shape=Frost.Path(left,-24,39,39,12))
+  using(var b=new System.Drawing.Drawing2D.LinearGradientBrush(shape.GetBounds(),accent,BlendInk(accent,Hex("7869FF"),63),55f))g.FillPath(b,shape);
+  using(var b=new SolidBrush(Hex("07141F")))g.FillPolygon(b,new[]{new Point(left+23,-19),new Point(left+10,-3),new Point(left+18,-3),new Point(left+15,10),new Point(left+29,-7),new Point(left+21,-7)});
+  TextAt("Volt",left+50,-23,25,bright,true);
+  TextAt("FROST   8.3",left+124,-12,12,accent,true);
+  int y=30;
   for(int j=0;j<Routes.Length;j++){
    if(j==0||j==7||j==12){
-    TextAt(j==0?"УСТРОЙСТВА":j==7?"ПАНЕЛЬ И КАРТОЧКА":"ОФОРМЛЕНИЕ И СИСТЕМА",18-Rail,y+3,11,faint,true);y+=21;
+    TextAt(j==0?"УСТРОЙСТВА":j==7?"ПАНЕЛЬ  И  КАРТОЧКА":"ОФОРМЛЕНИЕ  И  СИСТЕМА",left,y+6,11,faint,true);y+=30;
    }
-   int i=j;
-   bool hot=Zone(9-Rail,y,Rail-18,25,()=>Navigate(Routes[i]));
+   int i=j;bool hot=Zone(12-Rail,y,Rail-24,28,()=>Navigate(Routes[i]));
    bool active=index==i;
-   if(active||hot){
-    Box(9-Rail,y,Rail-18,25,Color.FromArgb(active?49:26,accent),7);
-    if(active)Box(10-Rail,y+5,3,15,accent,1);
-   }
-   using(var ink=new SolidBrush(active?accent:faint))g.DrawString(Marks[i],icon,ink,20-Rail,y+5);
-   TextAt(Titles[i],43-Rail,y+3,14,active?accent:bright,active);
-   y+=26;
+   if(active||hot)Box(12-Rail,y,Rail-24,28,Color.FromArgb(active?43:23,accent),8);
+   IconAt(Marks[i],left+11,y+14,15,active?accent:faint);
+   TextAt(Titles[i],left+33,y+4,14,active?accent:hot?bright:BlendInk(bright,faint,32),active);
+   if(active)Box(-28,y+11,6,6,accent,3);
+   y+=28;
   }
-  TextAt(Titles[index],32,20,25,bright,true);
+  TextAt(Titles[index],31,-23,29,bright,true);
+  TextAt(tab==Home?"Заряд и активность устройств":index<7?"Устройства":index<12?"Панель и карточка":"Оформление и система",33,17,14,faint);
   bool available=Volt.Newer(services.Available);
-  Button(available?"Обновить до "+services.Available:"Обновить Volt",465,19,195,36,()=>Request(StudioAction.Check),available);
-  Button("Вернуть исходные",673,19,154,36,()=>{a=new Look();Changed();});
-  Button("❄ Снег",839,19,81,36,()=>{a.Winter=!a.Winter;Changed();},a.Winter);
-  Box(32,73,888,49,Color.FromArgb(175,tile),12);
-  TextAt("БЫСТРО",49,89,12,faint,true);
-  Button("Опрос батареи",128,80,141,35,()=>Navigate(6),tab==6);
-  Button("DPI и Гц",278,80,113,35,()=>Navigate(11),tab==11);
-  Button("Уведомления",400,80,140,35,()=>Navigate(-3),tab==-3);
-  Button("Режим игры",549,80,134,35,()=>Navigate(GamesPage),tab==GamesPage);
-  Button("Обновить показания",692,80,216,35,()=>Request(StudioAction.Refresh));
+  Button(available?"Обновить до "+services.Available:"Обновить Volt",613,-11,185,39,()=>Request(StudioAction.Check),available);
+  Button("❄  Снег",809,-11,111,39,()=>{a.Winter=!a.Winter;Changed();},a.Winter);
+  Box(32,55,888,54,Color.FromArgb(226,Surface(5)),15);
+  Shortcut(36,172,"\uE83F","Опрос батареи",()=>Navigate(6),tab==6);
+  Shortcut(210,133,"\uE962","DPI и Гц",()=>Navigate(11),tab==11);
+  Shortcut(345,164,"\uEA8F","Уведомления",()=>Navigate(-3),tab==-3);
+  Shortcut(511,167,"\uE7FC","Режим игры",()=>Navigate(GamesPage),tab==GamesPage);
+  Shortcut(680,236,"\uE72C","Обновить показания",()=>Request(StudioAction.Refresh));
  }
  Volt.LocalOptions services=new Volt.LocalOptions();
  bool skipUsb;
@@ -120,7 +133,7 @@ partial class Studio {
   try{
    EventWaitHandle signal;
    if(!EventWaitHandle.TryOpenExisting(Volt.SignalName(request),out signal)){
-    MessageBox.Show(this,"Откройте «Пуск → Volt» версии 8.2 и повторите действие.","Volt Studio");return;
+    MessageBox.Show(this,"Откройте «Пуск → Volt» версии 8.3 и повторите действие.","Volt Studio");return;
    }
    using(signal)signal.Set();
    serviceStatus="Запрос передан в Volt";
@@ -129,7 +142,7 @@ partial class Studio {
  }
  void ServicesPage(){
   Box(480,147,440,449,tile,16);
-  TextAt("Volt  /  8.2 Frost",503,169,21,bright,true);
+  TextAt("Volt  /  8.3 Frost",503,169,21,bright,true);
   string[] body;
   if(tab==GamesPage){
    TextAt("Автоматическое переключение",32,157,20,bright,true);
@@ -151,9 +164,9 @@ partial class Studio {
    TextAt("Обновления через GitHub",32,157,20,bright,true);
    Button("Проверка и уведомления   ·   "+(services.Updates?"вкл.":"выкл."),32,205,418,43,()=>Request(StudioAction.Daily),services.Updates);
    Button("Проверить GitHub сейчас…",32,262,418,43,()=>Request(StudioAction.Check),true);
-   Button("Вернуться к Volt 8.1…",32,319,418,43,()=>Request(StudioAction.Back));
+   Button("Вернуться к Volt 8.2…",32,319,418,43,()=>Request(StudioAction.Back));
    TextAt("Проверка раз в сутки. Изменение действует сразу.",32,399,15,faint);
-   body=new[]{Volt.Newer(services.Available)?"Доступна версия "+services.Available:"Установлена версия 8.2.0","Сохраните изменения и экспортируйте тему.","Подтвердите версию в окне Volt и выберите","папку для исходников и сборки.","Закройте Studio до завершения сборки.","При предупреждении антивируса остановитесь."};
+   body=new[]{Volt.Newer(services.Available)?"Доступна версия "+services.Available:"Установлена версия 8.3.0","Сохраните изменения и экспортируйте тему.","Подтвердите версию в окне Volt и выберите","папку для исходников и сборки.","Закройте Studio до завершения сборки.","При предупреждении антивируса остановитесь."};
   }
   for(int i=0;i<body.Length;i++)OverviewText(body[i],503,222+42*i,397,15,i==0?accent:bright,i==0);
   TextAt(serviceStatus,32,550,14,accent);
@@ -199,22 +212,22 @@ partial class Studio {
  }
  void TestSidebar(){
   if(Routes.Length!=21||Routes.Distinct().Count()!=Routes.Length)throw new Exception("Sidebar count");
-  using(var b=new Bitmap(StudioWidth,666)){
+  using(var b=new Bitmap(StudioWidth,StudioHeight)){
    for(int i=0;i<Routes.Length;i++){
     tab=Routes[i];
     using(var graphics=Graphics.FromImage(b))PaintStudio(graphics);
     if(SideIndex()!=i)throw new Exception("Route");
     var hit=zones[i].Box;
-    if(hit.Right>=0||hit.Bottom>666||hit.X+Rail<0)throw new Exception("Sidebar bounds");
+    if(hit.Right>=0||hit.Bottom>StudioHeight-TopInset||hit.X+Rail<0)throw new Exception("Sidebar bounds");
     foreach(var scale in new[]{.75f,1f,1.25f}){
      zoom=scale;
-     if(At(new MouseEventArgs(MouseButtons.Left,1,(int)((hit.X+Rail+25)*zoom),(int)((hit.Y+12)*zoom),0))!=i)throw new Exception("Sidebar hit");
+     if(At(new MouseEventArgs(MouseButtons.Left,1,(int)((hit.X+Rail+25)*zoom),(int)((hit.Y+12+TopInset)*zoom),0))!=i)throw new Exception("Sidebar hit");
     }
     zoom=1;
     if(tab==Home)b.Save("Sidebar.png");
    }
    tab=1;
-   if(RowAt(new MouseEventArgs(MouseButtons.Left,1,Rail+45,239,0))!=0||RowAt(new MouseEventArgs(MouseButtons.Left,1,45,239,0))!=-1)throw new Exception("Drag offset");
+   if(RowAt(new MouseEventArgs(MouseButtons.Left,1,Rail+45,239+TopInset,0))!=0||RowAt(new MouseEventArgs(MouseButtons.Left,1,45,239+TopInset,0))!=-1)throw new Exception("Drag offset");
    tab=Home;dirty=true;
   }
  }
