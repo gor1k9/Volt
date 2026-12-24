@@ -15,6 +15,11 @@ public partial class Look {
  public bool SafeTray, SmartScan=true, Alerts=true, SilentPlay=true;
  public int Atmosphere;
  public bool Daylight=true;
+ internal Look ForEffect(int effect){
+  var preview=(Look)MemberwiseClone();
+  preview.Atmosphere=effect;
+  return preview;
+ }
  public Dictionary<string,string> Accents=new Dictionary<string,string>();
  void ValidateFrost(){
   Atmosphere=Limit(Atmosphere,0,5);
@@ -94,30 +99,45 @@ partial class Studio {
  static string Reorder(string s,int i,int j){return s.Remove(i,1).Insert(j,s[i].ToString());}
  void EndDrag(){dragRow=-1;Cursor=Cursors.Default;}
  void DragHint(MouseEventArgs e){if(dragRow>=0)Cursor=RowAt(e)>=0?Cursors.SizeNS:Cursors.No;}
+ int galleryStart=-100;
+ bool HoveringEffect(){return tab==-3&&hover>=galleryStart&&hover<galleryStart+6;}
  void FrostPage(){
   string[] names={"Без эффекта","Северное сияние","Частицы","Стекло","Ледяные кристаллы","Метель"};
+  galleryStart=zones.Count;
+  int shown=HoveringEffect()?hover-galleryStart:a.Atmosphere;
+  Cache(shown);
   for(int j=0;j<6;j++){
-   int i=j,x=32+i%3*300,y=131+i/3*151;
-   bool selected=a.Atmosphere==i,hot=Zone(x,y,288,139,()=>{a.Atmosphere=i;Changed();});
-   Box(x,y,288,139,tile,15);
+   int i=j,x=32+i%2*228,y=127+i/2*114;
+   bool selected=a.Atmosphere==i,hot=Zone(x,y,217,105,()=>{a.Atmosphere=i;Changed();});
+   Box(x,y,217,105,tile,14);
    var state=g.Save();
-   using(var clip=Frost.Path(x+4,y+4,280,100,12))g.SetClip(clip,CombineMode.Intersect);
-   g.DrawImage(Glacier.Picture(i),x+4,y+4,280,100);
+   using(var clip=Frost.Path(x+4,y+4,209,71,10))g.SetClip(clip,CombineMode.Intersect);
+   g.TranslateTransform(x+4,y+4);
+   g.ScaleTransform(209f/280,71f/100);
+   if(hot&&!SystemInformation.HighContrast)Glacier.Motion(g,i,previewLook);
+   else g.DrawImage(Glacier.Picture(i),0,0,280,100);
    g.Restore(state);
-   TextAt(names[i],x+14,y+109,15,selected?accent:bright,true);
-   if(selected||hot)Box(x,y,288,139,selected?accent:faint,15,true);
+   TextAt(names[i],x+11,y+79,14,hot||selected?accent:bright,true);
+   if(selected||hot)Box(x,y,217,105,hot?accent:BlendInk(accent,tile,35),14,true);
    if(selected){
-    Box(x+251,y+108,24,24,accent,12);
-    using(var pen=new Pen(ButtonInk(accent),2))g.DrawLines(pen,new[]{new Point(x+257,y+119),new Point(x+262,y+124),new Point(x+269,y+115)});
+    Box(x+186,y+79,20,20,accent,10);
+    using(var pen=new Pen(ButtonInk(accent),2))g.DrawLines(pen,new[]{new Point(x+191,y+89),new Point(x+195,y+93),new Point(x+202,y+85)});
    }
   }
-  Step("Интенсивность",438,a.Intensity,5,100,5,v=>a.Intensity=v,"%");
-  Button("Цвета и градиенты",480,438,215,35,()=>Navigate(-1));
-  Button("Настроить стекло",705,438,215,35,()=>Navigate(8));
-  Check("Открывать только по клику",32,491,418,a.SafeTray,()=>a.SafeTray=!a.SafeTray);
-  Check("Адаптивная проверка батареи",32,545,418,a.SmartScan,()=>a.SmartScan=!a.SmartScan);
-  Check("Предупреждать о низком заряде",480,491,440,a.Alerts,()=>a.Alerts=!a.Alerts);
-  Check("Тихий режим в игре и на полном экране",480,545,440,a.SilentPlay,()=>a.SilentPlay=!a.SilentPlay);
+  Box(490,127,430,333,tile,16);
+  TextAt(names[shown],505,139,16,accent,true);
+  Button(new[]{"Мышь","Наушники","Геймпад","Клавиатура","Вкладыши"}[example]+"  ›",767,134,141,32,()=>{example=(example+1)%5;dirty=true;Invalidate();});
+  float k=Math.Min(395f/cardCache.Width,258f/cardCache.Height);
+  int w=(int)(cardCache.Width*k),h=(int)(cardCache.Height*k);
+  g.DrawImage(cardCache,705-w/2,171+(258-h)/2,w,h);
+  TextAt(a.NoCardBase?"Подложка выключена · эффект виден только на фоне":shown==a.Atmosphere?"Пример карточки  ·  Наведи на эффект":"Предпросмотр  ·  Нажми на эффект для выбора",705,435,13,faint,false,true);
+  Step("Интенсивность",470,a.Intensity,5,100,5,v=>a.Intensity=v,"%");
+  Button("Цвета и градиенты",490,470,210,35,()=>Navigate(-1));
+  Button("Настроить стекло",710,470,210,35,()=>Navigate(8));
+  Check("Открывать только по клику",32,518,445,a.SafeTray,()=>a.SafeTray=!a.SafeTray);
+  Check("Адаптивная проверка батареи",32,570,445,a.SmartScan,()=>a.SmartScan=!a.SmartScan);
+  Check("Предупреждать о низком заряде",490,518,430,a.Alerts,()=>a.Alerts=!a.Alerts);
+  Check("Тихий режим в игре и на полном экране",490,570,430,a.SilentPlay,()=>a.SilentPlay=!a.SilentPlay);
  }
 }
 
@@ -247,7 +267,7 @@ partial class Volt {
   }
  }
  void Diagnostics(){
-  string info="Volt 8.4 Frost   ·   "+(Look.Windows10?"Windows 10":"Windows")+"   ·   "+(Environment.Is64BitOperatingSystem?"x64":"x86")+
+  string info="Volt 8.5 Frost   ·   "+(Look.Windows10?"Windows 10":"Windows")+"   ·   "+(Environment.Is64BitOperatingSystem?"x64":"x86")+
    "\r\nПроверок за сеанс: "+scans+"   ·   интервал "+timer.Interval/1000+" с   ·   память "+Environment.WorkingSet/1048576+" МБ"+
    "\r\nРежим совместимости: "+(cfg.SafeTray?"да":"нет")+"   ·   тихий режим: "+(Quiet?"активен":"неактивен")+
    "\r\nМодуль устройств: "+(Reader.HubStatus??"ожидание")+"   ·   последняя ошибка: "+lastError+
@@ -364,7 +384,7 @@ partial class Volt {
  internal static void CheckFrost(){
   var a=Look.Parse("{\"Shape\":6,\"Accents\":{\"a\":\"ABCDEF-FFFFFF\",\"b\":\"?\"}}");
   if(a.Accents.Count!=1||a.Block('B')!=74||IntervalFor(60,true,9,false)!=120||IntervalFor(10,true,9,true)!=10)throw new Exception("Frost config");
-  if(!Newer("8.4.1")||Newer("8.4.0")||Newer("8.1.0")||Newer("dev")||Newer(null))throw new Exception("Update policy");
+  if(!Newer("8.5.1")||Newer("8.5.0")||Newer("8.1.0")||Newer("dev")||Newer(null))throw new Exception("Update policy");
   var seen=new HashSet<string>();var d=new Device{Id="a",Level=10};
   if(ShouldWarn(seen,d,15,false)||!ShouldWarn(seen,d,15,true)||ShouldWarn(seen,d,15,true))throw new Exception("Alert policy");
   d.Charging=true;if(ShouldWarn(seen,d,15,true)||seen.Count!=0)throw new Exception("Reset");
@@ -425,6 +445,28 @@ static class Glacier {
   if(snow)for(int j=0;j<23;j++){
    float x=(float)((j*131+18+13*Math.Sin(t*.32+j))%w),y=(float)((j*37+t*(2+j%3))%(h+36))-18;
    Star(g,x,y,4+j%5*2,Math.Min(255,alpha*2),true);
+  }
+ }
+ public static void Motion(Graphics g,int id,Look look){
+  double t=(uint)Environment.TickCount*.001;
+  float pan=(float)Math.Sin(t*1.6);
+  g.DrawImage(Picture(id),-10+8*pan,-4,300,108);
+  look.SkyLight(g,280,100);
+  if(id==2||id==3){
+   for(int i=0;i<13;i++){
+    float r=id==2?2+i%4:8+i%4*4;
+    float x=(float)(i*83%280+10*Math.Sin(t+i)),y=124-(float)((i*43+t*(16+i%6*4))%150);
+    using(var pen=new Pen(Color.FromArgb(190,Color.White),1.2f))g.DrawEllipse(pen,x-r,y-r,r*2,r*2);
+    Star(g,x-r*.6f,y-r*.6f,3,200,false);
+   }
+  }else if(id==1){
+   for(int j=0;j<280;j++){
+    float y=(float)(49+17*Math.Sin(j*.031+t*2)+7*Math.Cos(j*.06-t));
+    using(var b=new LinearGradientBrush(new PointF(j,y-47),new PointF(j,y+1),Color.Transparent,Color.FromArgb(174,Color.Aquamarine)))
+     g.FillRectangle(b,j,y-46,1,46);
+   }
+  }else if(id>=4){
+   for(int j=0;j<11;j++)Star(g,j*27,71+j*53%27,(float)(5+5*Math.Sin(t*4+j)),245,false);
   }
  }
  static readonly Bitmap[] pictures=new Bitmap[6];

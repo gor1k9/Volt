@@ -11,11 +11,11 @@ using System.Windows.Forms;
 using System.Text.RegularExpressions;
 
 partial class Volt {
- const string previous="90f03df874cba21b0f64aa0fe188ffc8bdb6741b";
+ const string previous="ca0e493fce09aadf990427ccba941b3fbf978f4b";
  const string api="https://api.github.com/repos/gor1k9/Volt/";
  static string ReadText(string url){
   var request=(HttpWebRequest)WebRequest.Create(url);
-  request.UserAgent="Volt-Frost/8.4";request.Timeout=15000;request.ReadWriteTimeout=15000;
+  request.UserAgent="Volt-Frost/8.5";request.Timeout=15000;request.ReadWriteTimeout=15000;
   using(var response=request.GetResponse())
   using(var reader=new StreamReader(response.GetResponseStream()))return reader.ReadToEnd();
  }
@@ -31,7 +31,7 @@ partial class Volt {
  }
  internal static bool Newer(string version){
   Version value;
-  return Version.TryParse(version,out value)&&value>new Version("8.4.0");
+  return Version.TryParse(version,out value)&&value>new Version("8.5.0");
  }
  void NotifyRelease(){
   if(!optionsLocal.Updates||Quiet||stopping||!Newer(optionsLocal.Available)||optionsLocal.Notified==optionsLocal.Available)return;
@@ -66,7 +66,7 @@ partial class Volt {
  async void Rollback(){
   if(checking||stopping)return;
   checking=true;
-  try{await Offer(previous,"Вернуться к Volt 8.3");}
+  try{await Offer(previous,"Вернуться к Volt 8.4");}
   catch(Exception e){TraceFault("Откат",e);MessageBox.Show(e.Message,"Volt");}
   finally{checking=false;}
  }

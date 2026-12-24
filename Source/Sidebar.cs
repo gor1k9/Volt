@@ -96,7 +96,7 @@ partial class Studio {
   using(var b=new System.Drawing.Drawing2D.LinearGradientBrush(shape.GetBounds(),accent,BlendInk(accent,Hex("7869FF"),63),55f))g.FillPath(b,shape);
   using(var b=new SolidBrush(Hex("07141F")))g.FillPolygon(b,new[]{new Point(left+23,-19),new Point(left+10,-3),new Point(left+18,-3),new Point(left+15,10),new Point(left+29,-7),new Point(left+21,-7)});
   TextAt("Volt",left+50,-23,25,bright,true);
-  TextAt("FROST   8.4",left+124,-12,12,accent,true);
+  TextAt("FROST   8.5",left+124,-12,12,accent,true);
   int y=30;
   for(int j=0;j<Routes.Length;j++){
    if(j==0||j==7||j==12){
@@ -134,7 +134,7 @@ partial class Studio {
   try{
    EventWaitHandle signal;
    if(!EventWaitHandle.TryOpenExisting(Volt.SignalName(request),out signal)){
-    MessageBox.Show(this,"Откройте «Пуск → Volt» версии 8.4 и повторите действие.","Volt Studio");return;
+    MessageBox.Show(this,"Откройте «Пуск → Volt» версии 8.5 и повторите действие.","Volt Studio");return;
    }
    using(signal)signal.Set();
    serviceStatus="Запрос передан в Volt";
@@ -143,7 +143,7 @@ partial class Studio {
  }
  void ServicesPage(){
   Box(480,147,440,449,tile,16);
-  TextAt("Volt  /  8.4 Frost",503,169,21,bright,true);
+  TextAt("Volt  /  8.5 Frost",503,169,21,bright,true);
   string[] body;
   if(tab==GamesPage){
    TextAt("Автоматическое переключение",32,157,20,bright,true);
@@ -165,9 +165,9 @@ partial class Studio {
    TextAt("Обновления через GitHub",32,157,20,bright,true);
    Button("Проверка и уведомления   ·   "+(services.Updates?"вкл.":"выкл."),32,205,418,43,()=>Request(StudioAction.Daily),services.Updates);
    Button("Проверить GitHub сейчас…",32,262,418,43,()=>Request(StudioAction.Check),true);
-   Button("Вернуться к Volt 8.3…",32,319,418,43,()=>Request(StudioAction.Back));
+   Button("Вернуться к Volt 8.4…",32,319,418,43,()=>Request(StudioAction.Back));
    TextAt("Проверка раз в сутки. Изменение действует сразу.",32,399,15,faint);
-   body=new[]{Volt.Newer(services.Available)?"Доступна версия "+services.Available:"Установлена версия 8.4.0","Сохраните изменения и экспортируйте тему.","Подтвердите версию в окне Volt и выберите","папку для исходников и сборки.","Закройте Studio до завершения сборки.","При предупреждении антивируса остановитесь."};
+   body=new[]{Volt.Newer(services.Available)?"Доступна версия "+services.Available:"Установлена версия 8.5.0","Сохраните изменения и экспортируйте тему.","Подтвердите версию в окне Volt и выберите","папку для исходников и сборки.","Закройте Studio до завершения сборки.","При предупреждении антивируса остановитесь."};
   }
   for(int i=0;i<body.Length;i++)OverviewText(body[i],503,222+42*i,397,15,i==0?accent:bright,i==0);
   TextAt(serviceStatus,32,550,14,accent);
@@ -226,7 +226,26 @@ partial class Studio {
     }
     zoom=1;
     if(tab==Home)b.Save("Sidebar.png");
-    if(tab==-3)b.Save("Gallery.png");
+    if(tab==-3){
+     int old=a.Atmosphere,prior=hover;
+     bool pending=modified;
+     for(int j=0;j<6;j++){
+      foreach(float scale in new[]{.75f,1f,1.25f}){
+       zoom=scale;
+       int target=At(new MouseEventArgs(MouseButtons.Left,1,(int)((Rail+130+j%2*228)*scale),(int)((TopInset+160+j/2*114)*scale),0));
+       if(target!=galleryStart+j)throw new Exception("Gallery hit");
+       hover=target;
+      }
+      zoom=1;
+      using(var gx=Graphics.FromImage(b))PaintStudio(gx);
+      if(previewLook.Atmosphere!=j||old!=a.Atmosphere||pending!=modified)throw new Exception("Effect hover");
+      if(j==5)b.Save("Gallery.png");
+     }
+     hover=-1;
+     using(var gx=Graphics.FromImage(b))PaintStudio(gx);
+     if(previewLook.Atmosphere!=old)throw new Exception("Effect restore");
+     hover=prior;
+    }
    }
    tab=1;
    if(RowAt(new MouseEventArgs(MouseButtons.Left,1,Rail+45,239+TopInset,0))!=0||RowAt(new MouseEventArgs(MouseButtons.Left,1,45,239+TopInset,0))!=-1)throw new Exception("Drag offset");

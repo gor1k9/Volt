@@ -26,7 +26,7 @@ partial class Studio:Form{
   serviceClock.Tick+=delegate{if(Visible&&WindowState!=FormWindowState.Minimized){string oldState=services.Available;ReadServices();if(serviceStatus!=""||oldState!=services.Available||tab==UpgradePage||tab==RadioPage||tab==GamesPage){serviceStatus="";Invalidate();}}};
   if(!test){InitOverview();ReadServices();Activated+=delegate{ReadServices();Invalidate();};serviceClock.Start();}
   MonitorDevices();LoadProfiles();SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.Opaque,true);
-  Text="Volt Studio 8.4   •   Настройки интерфейса";BackColor=canvas;DoubleBuffered=false;StartPosition=FormStartPosition.CenterScreen;
+  Text="Volt Studio 8.5   •   Настройки интерфейса";BackColor=canvas;DoubleBuffered=false;StartPosition=FormStartPosition.CenterScreen;
   FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;
   using(var painter=CreateGraphics())zoom=test?1:Math.Min(painter.DpiX/96f,Math.Min((Screen.PrimaryScreen.WorkingArea.Height-72)/(float)StudioHeight,(Screen.PrimaryScreen.WorkingArea.Width-24)/(float)StudioWidth));
   ClientSize=new Size((int)Math.Ceiling(StudioWidth*zoom),(int)Math.Ceiling(StudioHeight*zoom));
@@ -206,14 +206,18 @@ partial class Studio:Form{
  void LoadProfiles(){
   for(int i=0;i<3;i++)try{saved[i]=Look.Parse(File.ReadAllText(ProfileFile(i)));}catch{saved[i]=null;}
  }
- void Cache(){
-  if(!dirty&&cardCache!=null){
-   if(a.Atmosphere!=0||a.Motion!=0&&(a.FxMeter||a.FxCard))exampleCard.RepaintExample(cardCache);
+ Look previewLook;
+ int cacheEffect=-2;
+ void Cache(int effect=-1){
+  if(!dirty&&cardCache!=null&&effect==cacheEffect){
+   if(previewLook.Atmosphere!=0||a.Motion!=0&&(a.FxMeter||a.FxCard))exampleCard.RepaintExample(cardCache);
    if(a.Motion!=0&&a.FxBar){if(barCache!=null)barCache.Dispose();barCache=Volt.SampleBar(a);}
    return;
   }
   if(exampleCard!=null)exampleCard.Dispose();
-  exampleCard=Volt.MakeExample(a,samples[example],new[]{73,28,9,47,82}[example],example==3);
+  cacheEffect=effect;
+  previewLook=effect<0?a:a.ForEffect(effect);
+  exampleCard=Volt.MakeExample(previewLook,samples[example],new[]{73,28,9,47,82}[example],example==3);
   var card=exampleCard.ExampleBitmap();
   var bar=Volt.SampleBar(a);
   lightBar=Volt.IsLight();
@@ -228,6 +232,7 @@ partial class Studio:Form{
  void HoverAt(int next){
   if(next==hover)return;
   int old=hover;hover=next;
+  if(tab==-3)Invalidate();
   Cursor=next<0?Cursors.Default:Cursors.Hand;
   foreach(int i in new[]{old,next})if(i>=0&&i<zones.Count){
    Rectangle r=zones[i].Box;
@@ -359,7 +364,7 @@ partial class Studio:Form{
  void PaintStudio(Graphics graph){
   zones.Clear();g=graph;SetTheme();
   overviewClock.Enabled=liveEnabled&&Visible&&(tab==Home||tab==PerDevice);
-  frames.Enabled=Visible&&(a.Atmosphere!=0||a.Winter||tab==12||a.Moving()||tab==-1&&a.Motion!=0);
+  frames.Enabled=Visible&&(HoveringEffect()&&!SystemInformation.HighContrast||a.Atmosphere!=0||a.Winter||tab==12||a.Moving()||tab==-1&&a.Motion!=0);
   bool active=a.Glass&&surface.Enabled;
   g.Clear(active?Color.FromArgb(255*(100-a.EditorClear)/100,canvas):canvas);
   g.SmoothingMode=SmoothingMode.AntiAlias;g.TextRenderingHint=a.Glass?TextRenderingHint.AntiAliasGridFit:TextRenderingHint.ClearTypeGridFit;
