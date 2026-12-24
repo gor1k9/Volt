@@ -211,7 +211,7 @@ partial class Studio:Form{
  void Cache(int effect=-1){
   if(!dirty&&cardCache!=null&&effect==cacheEffect){
    if(previewLook.Atmosphere!=0||a.Motion!=0&&(a.FxMeter||a.FxCard))exampleCard.RepaintExample(cardCache);
-   if(a.Motion!=0&&a.FxBar){if(barCache!=null)barCache.Dispose();barCache=Volt.SampleBar(a);}
+   if(effect<0&&a.Motion!=0&&a.FxBar){if(barCache!=null)barCache.Dispose();barCache=Volt.SampleBar(a);}
    return;
   }
   if(exampleCard!=null)exampleCard.Dispose();
@@ -219,7 +219,7 @@ partial class Studio:Form{
   previewLook=effect<0?a:a.ForEffect(effect);
   exampleCard=Volt.MakeExample(previewLook,samples[example],new[]{73,28,9,47,82}[example],example==3);
   var card=exampleCard.ExampleBitmap();
-  var bar=Volt.SampleBar(a);
+  var bar=effect<0?Volt.SampleBar(a):null;
   lightBar=Volt.IsLight();
   if(cardCache!=null)cardCache.Dispose();
   if(barCache!=null)barCache.Dispose();

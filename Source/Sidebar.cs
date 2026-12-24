@@ -8,6 +8,7 @@ using System.Collections.Generic;
 
 enum StudioAction { Diagnose, SaveGame, RemoveGame, Ble, G435, Daily, Check, Back, Refresh }
 partial class Volt {
+ internal static bool PreviewMatches(Look expected){return ReferenceEquals(cfg,expected);}
  internal static string SignalName(StudioAction key){return @"Local\VoltStudio82-"+key;}
  EventWaitHandle[] signals;
  ToolStripMenuItem signalItem,skipItem,dailyItem;
@@ -238,6 +239,8 @@ partial class Studio {
       }
       zoom=1;
       using(var gx=Graphics.FromImage(b))PaintStudio(gx);
+      using(var gx=Graphics.FromImage(b))PaintStudio(gx);
+      if(!Volt.PreviewMatches(previewLook))throw new Exception("Card effect changed between frames");
       if(previewLook.Atmosphere!=j||old!=a.Atmosphere||pending!=modified)throw new Exception("Effect hover");
       if(j==5)b.Save("Gallery.png");
      }
