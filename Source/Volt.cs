@@ -35,7 +35,7 @@ partial class Volt:Form {
    if(Rectangle.Inflate(Bounds,3,3).Contains(p)||(strip!=null&&strip.Near(p)))outside=0;
    else if(++outside>=2)Hide();
   };
-  Assign(cfg);applied=File.GetLastWriteTimeUtc(Look.FileName);if(preview)return;SetupMenu();idle=new NotifyIcon{Icon=Badge("volt",0,false,Light()),Text="Volt • Нет показаний заряда",ContextMenuStrip=menu};idle.MouseClick+=(s,e)=>{if(e.Button==MouseButtons.Left)Open("");};strip=new Strip(this);
+  Assign(cfg);applied=File.GetLastWriteTimeUtc(Look.FileName);if(preview)return;SetupMenu();idle=new NotifyIcon{Icon=Badge("volt",0,false,Light()),Text="Volt • Нет показаний заряда",ContextMenuStrip=menu};idle.MouseClick+=(s,e)=>{if(e.Button==MouseButtons.Left)Open("");};strip=new Strip(this);ListenStudio();
   alertClock.Tick+=delegate{alertClock.Stop();warning.Visible=false;};Deactivate+=delegate{Hide();};
   timer.Tick+=delegate{Poll();};
   FormClosing+=(s,e)=>{if(e.CloseReason==CloseReason.UserClosing||e.CloseReason==CloseReason.TaskManagerClosing){e.Cancel=true;Hide();}};
@@ -136,7 +136,7 @@ partial class Volt:Form {
  readonly Timer dismiss=new Timer{Interval=75};
  int outside;
  protected override CreateParams CreateParams{get{var c=base.CreateParams;c.ExStyle|=0x80000|0x80;return c;}}
- protected override void Dispose(bool disposing){if(disposing){dashboard.Dispose();alertClock.Dispose();warning.Dispose();if(chooser!=null)chooser.Dispose();snowClock.Dispose();dismiss.Dispose();frost.Dispose();}base.Dispose(disposing);}
+ protected override void Dispose(bool disposing){if(disposing){if(signals!=null)foreach(var request in signals)request.Dispose();dashboard.Dispose();alertClock.Dispose();warning.Dispose();if(chooser!=null)chooser.Dispose();snowClock.Dispose();dismiss.Dispose();frost.Dispose();}base.Dispose(disposing);}
  protected override void OnVisibleChanged(EventArgs e){
   base.OnVisibleChanged(e);
   snowClock.Enabled=Visible&&cfg.AnimateCard();

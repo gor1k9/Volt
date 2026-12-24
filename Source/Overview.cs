@@ -130,7 +130,7 @@ partial class Studio {
   Shown+=delegate{RefreshOverview();};
  }
  void RefreshOverview(){
-  if(!Visible||tab!=Home||WindowState==FormWindowState.Minimized||pressed>=0)return;
+  if(!Visible||(tab!=Home&&tab!=PerDevice)||WindowState==FormWindowState.Minimized||pressed>=0)return;
   try{
    var data=OverviewBus.Read(OverviewBus.Channel);
    if(data==null||live!=null&&data.Time==live.Time)return;
@@ -158,7 +158,7 @@ partial class Studio {
   if(active==null){
    Box(32,196,418,286,tile,16);
    TextAt(live==null?"Ожидание Volt":live.Failed?"Ошибка чтения":"Нет подключённых устройств",54,232,19,bright,true);
-   TextAt(live==null?"Запустите Volt 8.1 из меню «Пуск».":"Подключите или разбудите устройство.",54,280,15,faint);
+   TextAt(live==null?"Запустите Volt 8.2 из меню «Пуск».":"Подключите или разбудите устройство.",54,280,15,faint);
    TextAt("Затем нажмите правой кнопкой по значку",54,316,15,faint);
    TextAt("на панели задач и выберите «Обновить».",54,339,15,faint);
    Button("Открыть оформление",54,402,210,41,()=>{tab=0;Invalidate();},true);

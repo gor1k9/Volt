@@ -11,16 +11,16 @@ using System.Windows.Forms;
 using System.Text.RegularExpressions;
 
 partial class Volt {
- const string previous="8ab3708bcc2a6b565f30f1cd9b6c1f02de46a7df";
+ const string previous="0d8b4ab1a2a6b28b982974ab525d7ad0518d13ae";
  const string api="https://api.github.com/repos/gor1k9/Volt/";
  static string ReadText(string url){
   var request=(HttpWebRequest)WebRequest.Create(url);
-  request.UserAgent="Volt-Frost/8.1";request.Timeout=15000;request.ReadWriteTimeout=15000;
+  request.UserAgent="Volt-Frost/8.2";request.Timeout=15000;request.ReadWriteTimeout=15000;
   using(var response=request.GetResponse())
   using(var reader=new StreamReader(response.GetResponseStream()))return reader.ReadToEnd();
  }
- public class RunInfo { public string head_sha,conclusion,head_branch; }
- public class CheckList { public RunInfo[] workflow_runs; }
+ public class RunInfo { public string head_sha{get;set;}public string conclusion{get;set;}public string head_branch{get;set;} }
+ public class CheckList { public RunInfo[] workflow_runs{get;set;} }
  static bool ValidCommit(string sha){return Regex.IsMatch(sha??"",@"\A[a-f0-9]{40}\z");}
  static string TestedHead(){
   string json=ReadText(api+"actions/workflows/windows.yml/runs?branch=main&event=push&status=success&per_page=1");
@@ -29,18 +29,36 @@ partial class Volt {
   if(run.conclusion!="success"||run.head_branch!="main"||!ValidCommit(run.head_sha))throw new InvalidDataException();
   return run.head_sha;
  }
+ internal static bool Newer(string version){
+  Version value;
+  return Version.TryParse(version,out value)&&value>new Version("8.2.0");
+ }
+ void NotifyRelease(){
+  if(!optionsLocal.Updates||Quiet||stopping||!Newer(optionsLocal.Available)||optionsLocal.Notified==optionsLocal.Available)return;
+  optionsLocal.Notified=optionsLocal.Available;SaveLocal();
+  try{
+   warning.Icon=idle.Icon;warning.Visible=true;
+   warning.ShowBalloonTip(9500,"Доступна Volt "+optionsLocal.Available,"Откройте Volt Studio и нажмите «Обновить Volt». Установка начнётся только после подтверждения.",ToolTipIcon.Info);
+   alertClock.Stop();alertClock.Start();
+  }catch(Exception e){TraceFault("Уведомление",e);}
+ }
  async void CheckVersion(bool manual){
+  if(checking&&manual){MessageBox.Show("Проверка уже выполняется.","Volt");return;}
   if(checking||stopping||(!manual&&(!optionsLocal.Updates||Quiet||DateTime.UtcNow-optionsLocal.Checked<TimeSpan.FromDays(1))))return;
   checking=true;
   optionsLocal.Checked=DateTime.UtcNow;SaveLocal();
   try{
    string sha=await Task.Run(()=>TestedHead());
    string version=await Task.Run(()=>ReadText("https://raw.githubusercontent.com/gor1k9/Volt/"+sha+"/Source/VERSION").Trim());
-   if(stopping||(!manual&&(Quiet||!optionsLocal.Updates)))return;
-   if(new Version(version)<=new Version("8.1.0")){
+   if(stopping||(!manual&&!optionsLocal.Updates))return;
+   Version parsed;if(!Version.TryParse(version,out parsed))throw new InvalidDataException();
+   optionsLocal.Available=Newer(version)?version:"";SaveLocal();
+   if(!Newer(version)){
     if(manual)MessageBox.Show("Новых проверенных версий нет.","Volt Frost");
     return;
    }
+   if(!manual){NotifyRelease();return;}
+   optionsLocal.Notified=version;SaveLocal();
    await Offer(sha,"Обновить до "+version);
   }catch(Exception e){TraceFault("GitHub",e);if(manual)MessageBox.Show("Не удалось проверить или собрать обновление.\n"+e.Message,"Volt");}
   finally{checking=false;}
@@ -48,7 +66,7 @@ partial class Volt {
  async void Rollback(){
   if(checking||stopping)return;
   checking=true;
-  try{await Offer(previous,"Вернуться к Volt 8.0");}
+  try{await Offer(previous,"Вернуться к Volt 8.1");}
   catch(Exception e){TraceFault("Откат",e);MessageBox.Show(e.Message,"Volt");}
   finally{checking=false;}
  }

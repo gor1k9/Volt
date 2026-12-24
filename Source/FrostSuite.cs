@@ -83,7 +83,7 @@ public partial class Look {
 partial class Studio {
  int dragRow=-1;
  int RowAt(MouseEventArgs e){
-  int y=(int)(e.Y/zoom),x=(int)(e.X/zoom);
+  int y=(int)(e.Y/zoom),x=(int)(e.X/zoom)-Rail;
   if(x<32||x>349)return -1;
   if(tab==1&&y>=228&&y<444)return (y-228)/54;
   if(tab==-2&&y>=207&&y<207+56*(onBar?a.BarTools:a.Tools).Length)return (y-207)/56;
@@ -117,11 +117,12 @@ partial class Volt {
  // Hardware consent is never imported from a theme.
  public class Rule {public string Exe,Port,Model;public int Dpi,Rate;}
  public class LocalOptions {
-  public bool Signal,Updates;
+  public bool Signal,Updates=true;
+  public string Available="",Notified="";
   public DateTime Checked;
   public List<Rule> Games=new List<Rule>();
  }
- static LocalOptions ReadLocal(){
+ internal static LocalOptions ReadLocal(){
   try{
    var o=new JavaScriptSerializer().Deserialize<LocalOptions>(File.ReadAllText(localFile));
    if(o!=null&&o.Games!=null&&o.Games.All(x=>x!=null&&!string.IsNullOrEmpty(x.Exe)&&!string.IsNullOrEmpty(x.Port)))return o;
@@ -185,11 +186,11 @@ partial class Volt {
   frost.DropDownItems.Add(Toggle("Уведомления о заряде",cfg.Alerts,on=>cfg.Alerts=on));
   frost.DropDownItems.Add(Toggle("Адаптивный опрос",cfg.SmartScan,on=>{cfg.SmartScan=on;unchanged=0;timer.Interval=cfg.Seconds*1000;}));
   var ble=new ToolStripMenuItem("Измерять сигнал BLE"){CheckOnClick=true,Checked=optionsLocal.Signal};
-  ble.Click+=delegate{Reader.Signals=optionsLocal.Signal=ble.Checked;SaveLocal();rescan=true;};
+  signalItem=ble;ble.Click+=delegate{Reader.Signals=optionsLocal.Signal=ble.Checked;SaveLocal();rescan=true;};
   frost.DropDownItems.Add(ble);
   string skipFile=Path.Combine(Look.Root,"skip-g435");
   var skip=new ToolStripMenuItem("Не опрашивать USB-приёмники G435"){Checked=File.Exists(skipFile)};
-  skip.Click+=delegate{
+  skipItem=skip;skip.Click+=delegate{
    try{
     Directory.CreateDirectory(Look.Root);
     if(File.Exists(skipFile))File.Delete(skipFile);else File.WriteAllText(skipFile,"1");
@@ -213,7 +214,7 @@ partial class Volt {
   menu.Items.Add(frost);
   var update=new ToolStripMenuItem("Обновления Volt");
   var daily=new ToolStripMenuItem("Автопроверка раз в сутки"){CheckOnClick=true,Checked=optionsLocal.Updates};
-  daily.Click+=delegate{optionsLocal.Updates=daily.Checked;SaveLocal();if(daily.Checked)CheckVersion(true);};
+  dailyItem=daily;daily.Click+=delegate{optionsLocal.Updates=daily.Checked;SaveLocal();if(daily.Checked)CheckVersion(true);};
   update.DropDownItems.Add(daily);
   update.DropDownItems.Add("Проверить GitHub сейчас…",null,delegate{CheckVersion(true);});
   update.DropDownItems.Add("Откатить версию…",null,delegate{Rollback();});
@@ -232,7 +233,7 @@ partial class Volt {
   }
  }
  void Diagnostics(){
-  string info="Volt 8.1 Frost   ·   "+(Look.Windows10?"Windows 10":"Windows")+"   ·   "+(Environment.Is64BitOperatingSystem?"x64":"x86")+
+  string info="Volt 8.2 Frost   ·   "+(Look.Windows10?"Windows 10":"Windows")+"   ·   "+(Environment.Is64BitOperatingSystem?"x64":"x86")+
    "\r\nПроверок за сеанс: "+scans+"   ·   интервал "+timer.Interval/1000+" с   ·   память "+Environment.WorkingSet/1048576+" МБ"+
    "\r\nРежим совместимости: "+(cfg.SafeTray?"да":"нет")+"   ·   тихий режим: "+(Quiet?"активен":"неактивен")+
    "\r\nМодуль устройств: "+(Reader.HubStatus??"ожидание")+"   ·   последняя ошибка: "+lastError+
@@ -301,6 +302,7 @@ partial class Volt {
   if(stopping||gameBusy||DateTime.UtcNow<nextGame)return;
   nextGame=DateTime.UtcNow.AddSeconds(1);
   fullscreen=cfg.SilentPlay&&strip.Full();if(Quiet&&floating)Hide();
+  NotifyRelease();
   if(optionsLocal.Updates&&!checking&&!Quiet&&DateTime.UtcNow-optionsLocal.Checked>TimeSpan.FromDays(1))CheckVersion(false);
   if(optionsLocal.Games.Count==0&&activeRule==null){game="";return;}
   string path=strip.ActiveApp();
@@ -348,6 +350,7 @@ partial class Volt {
  internal static void CheckFrost(){
   var a=Look.Parse("{\"Shape\":6,\"Accents\":{\"a\":\"ABCDEF-FFFFFF\",\"b\":\"?\"}}");
   if(a.Accents.Count!=1||a.Block('B')!=74||IntervalFor(60,true,9,false)!=120||IntervalFor(10,true,9,true)!=10)throw new Exception("Frost config");
+  if(!Newer("8.2.1")||Newer("8.2.0")||Newer("8.1.0")||Newer("dev")||Newer(null))throw new Exception("Update policy");
   var seen=new HashSet<string>();var d=new Device{Id="a",Level=10};
   if(ShouldWarn(seen,d,15,false)||!ShouldWarn(seen,d,15,true)||ShouldWarn(seen,d,15,true))throw new Exception("Alert policy");
   d.Charging=true;if(ShouldWarn(seen,d,15,true)||seen.Count!=0)throw new Exception("Reset");
@@ -366,7 +369,7 @@ partial class Volt {
   var signal=new Device{Rssi=-67};
   if(!signal.SignalText.Contains("-67")||new Device().SignalText!="")throw new Exception("Signal");
   var options=new JavaScriptSerializer().Deserialize<LocalOptions>("{\"Games\":[]}");
-  if(options.Updates||options.Signal||options.Games.Count!=0)throw new Exception("Optional services");
+  if(!options.Updates||options.Signal||options.Games.Count!=0)throw new Exception("Optional services");
   if(ValidCommit("main")||!ValidCommit(previous))throw new Exception("Update selection");
   for(int i=0;i<4;i++){a.Atmosphere=i;using(var b=Example(a,"mouse",51,false))if(b.Width<300)throw new Exception("Render");}
  }

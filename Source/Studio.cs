@@ -23,12 +23,13 @@ partial class Studio:Form{
  Graphics g;
  Studio(bool test){
   frames.Tick+=delegate{if(WindowState!=FormWindowState.Minimized&&Visible)Invalidate();};
-  if(!test)InitOverview();
+  serviceClock.Tick+=delegate{if(Visible&&WindowState!=FormWindowState.Minimized){string oldState=services.Available;ReadServices();if(serviceStatus!=""||oldState!=services.Available||tab==UpgradePage||tab==RadioPage||tab==GamesPage){serviceStatus="";Invalidate();}}};
+  if(!test){InitOverview();ReadServices();Activated+=delegate{ReadServices();Invalidate();};serviceClock.Start();}
   MonitorDevices();LoadProfiles();SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.Opaque,true);
-  Text="Volt Studio 8.1   •   Настройки интерфейса";BackColor=canvas;DoubleBuffered=false;StartPosition=FormStartPosition.CenterScreen;
+  Text="Volt Studio 8.2   •   Настройки интерфейса";BackColor=canvas;DoubleBuffered=false;StartPosition=FormStartPosition.CenterScreen;
   FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;
-  using(var painter=CreateGraphics())zoom=test?1:Math.Min(painter.DpiX/96f,Math.Min((Screen.PrimaryScreen.WorkingArea.Height-72)/666f,(Screen.PrimaryScreen.WorkingArea.Width-24)/948f));
-  ClientSize=new Size((int)Math.Ceiling(948*zoom),(int)Math.Ceiling(666*zoom));
+  using(var painter=CreateGraphics())zoom=test?1:Math.Min(painter.DpiX/96f,Math.Min((Screen.PrimaryScreen.WorkingArea.Height-72)/666f,(Screen.PrimaryScreen.WorkingArea.Width-24)/StudioWidth));
+  ClientSize=new Size((int)Math.Ceiling(StudioWidth*zoom),(int)Math.Ceiling(666*zoom));
   Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
   FormClosing+=(s,e)=>{if(writing&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;return;}if(e.CloseReason==CloseReason.UserClosing&&!Discard()){e.Cancel=true;return;}if(modified&&e.CloseReason==CloseReason.UserClosing&&MessageBox.Show("Закрыть без сохранения изменений?","Volt Studio",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)e.Cancel=true;};
  }
@@ -207,7 +208,7 @@ partial class Studio:Form{
   cardCache=card;barCache=bar;dirty=false;renders++;
  }
  protected override void Dispose(bool disposing){
-  if(disposing){if(exampleCard!=null)exampleCard.Dispose();overviewClock.Dispose();changes.Dispose();frames.Dispose();if(sky!=null)sky.Dispose();surface.Dispose();if(cardCache!=null)cardCache.Dispose();if(barCache!=null)barCache.Dispose();}
+  if(disposing){if(exampleCard!=null)exampleCard.Dispose();serviceClock.Dispose();overviewClock.Dispose();changes.Dispose();frames.Dispose();if(sky!=null)sky.Dispose();surface.Dispose();if(cardCache!=null)cardCache.Dispose();if(barCache!=null)barCache.Dispose();}
   base.Dispose(disposing);
  }
  void HoverAt(int next){
@@ -216,7 +217,7 @@ partial class Studio:Form{
   Cursor=next<0?Cursors.Default:Cursors.Hand;
   foreach(int i in new[]{old,next})if(i>=0&&i<zones.Count){
    Rectangle r=zones[i].Box;
-   Invalidate(new Rectangle((int)(r.X*zoom)-5,(int)(r.Y*zoom)-5,(int)(r.Width*zoom)+12,(int)(r.Height*zoom)+12));
+   Invalidate(new Rectangle((int)((r.X+Rail)*zoom)-5,(int)(r.Y*zoom)-5,(int)(r.Width*zoom)+12,(int)(r.Height*zoom)+12));
   }
  }
  void Details(){
@@ -343,27 +344,18 @@ partial class Studio:Form{
  }
  void PaintStudio(Graphics graph){
   zones.Clear();g=graph;SetTheme();
-  overviewClock.Enabled=liveEnabled&&Visible&&tab==Home;
+  overviewClock.Enabled=liveEnabled&&Visible&&(tab==Home||tab==PerDevice);
   frames.Enabled=Visible&&(a.Atmosphere!=0||a.Winter||tab==12||a.Moving()||tab==-1&&a.Motion!=0);
   bool active=a.Glass&&surface.Enabled;
   g.Clear(active?Color.FromArgb(255*(100-a.EditorClear)/100,canvas):canvas);
   g.SmoothingMode=SmoothingMode.AntiAlias;g.TextRenderingHint=a.Glass?TextRenderingHint.AntiAliasGridFit:TextRenderingHint.ClearTypeGridFit;
-  g.ScaleTransform(zoom,zoom);
+  g.ScaleTransform(zoom,zoom);g.TranslateTransform(Rail,0);
   if(a.Glass||a.Winter)Sky();
   if(a.FxStudio)using(var wash=Frost.Path(0,0,948,666,3))Prism.Wash(g,a,wash,a.Intensity);
-  Box(32,23,39,39,accent,12);
-  using(var pen=new Pen(canvas,3){LineJoin=LineJoin.Round})g.DrawPolygon(pen,new[]{new Point(54,30),new Point(43,44),new Point(51,44),new Point(48,55),new Point(61,40),new Point(53,40)});
-  TextAt("Volt 8.1 Frost",83,23,21,bright,true);
-  Button("Управление",247,24,137,36,OpenControls,tab>=11);
-  Button("Стекло",396,24,99,36,()=>{tab=8;focus=hover=-1;Invalidate();},tab==8);
-  Button("Проверка заряда",507,24,154,36,MouseGuide,tab==6);
-  Button("Вернуть исходные",673,24,154,36,()=>{a=new Look();Changed();});
-  Button("❄ Снег",839,24,81,36,()=>{a.Winter=!a.Winter;Changed();},a.Winter);
-  Button("Обзор",32,85,89,40,()=>{tab=Home;focus=-1;RefreshOverview();Invalidate();},tab==Home);
-  for(int j=0;j<8;j++){int i=j;Button(new[]{"Цвета","Карточка","Виджеты","Устройства","Стиль","Панель","Поведение","Профили"}[j],130+99*i,85,94,40,()=>{tab=i;focus=-1;Invalidate();},tab==j||(j==4&&(tab==9||tab==-1))||(j==2&&tab==-2)||(j==0&&tab==10));}
-
-  if(tab==Home)Overview();else if(tab==-3)FrostPage();else if(tab==-1)FxPage();else if(tab==-2)QuickPage();else if(tab==0)Palette();else if(tab==1)Blocks();else if(tab==2)Widgets();else if(tab==3)Devices();else if(tab==4)Details();else if(tab==5)BarOptions();else if(tab==6)Motion();else if(tab==7)Profiles();else if(tab==9)MeterPage();else if(tab==10)ThemePage();else if(tab>=11)DevicesLeft();else GlassPage();
-  if(tab!=Home){if(tab==6)PowerPage();else if(tab==11)GearRight();else if(tab>=12)MediaPage();else Preview();}
+  DrawSidebar();
+  bool service=tab==GamesPage||tab==RadioPage||tab==UpgradePage;
+  if(service)ServicesPage();else if(tab==PerDevice)DeviceColors();else if(tab==Home)Overview();else if(tab==-3)FrostPage();else if(tab==-1)FxPage();else if(tab==-2)QuickPage();else if(tab==0)Palette();else if(tab==1)Blocks();else if(tab==2)Widgets();else if(tab==3)Devices();else if(tab==4)Details();else if(tab==5)BarOptions();else if(tab==6)Motion();else if(tab==7)Profiles();else if(tab==9)MeterPage();else if(tab==10)ThemePage();else if(tab>=11)DevicesLeft();else GlassPage();
+  if(tab!=Home&&!service){if(tab==6)PowerPage();else if(tab==11)GearRight();else if(tab>=12)MediaPage();else Preview();}
   using(var pen=new Pen(stroke))g.DrawLine(pen,32,608,916,608);
   TextAt(tab>=11?"Настройки мыши записываются отдельно. «Применить» сохраняет тему.":note==""?"Изменения вступят в силу после применения.":note,32,628,14,modified?faint:accent);
   Button(tab>=11?"Отмена темы":"Отменить",637,618,118,38,()=>{a=Look.Load();UpdateSurface();dirty=true;modified=false;note="";Invalidate();});
@@ -371,7 +363,7 @@ partial class Studio:Form{
   if(focus>=0&&focus<zones.Count){var r=zones[focus].Box;Box(r.X-3,r.Y-3,r.Width+6,r.Height+6,bright,11,true);}
  }
  protected override void OnPaint(PaintEventArgs e){surface.Paint(e,ClientSize,PaintStudio);}
- int At(MouseEventArgs e){return zones.FindIndex(z=>z.Box.Contains((int)(e.X/zoom),(int)(e.Y/zoom)));}
+ int At(MouseEventArgs e){return zones.FindIndex(z=>z.Box.Contains((int)(e.X/zoom)-Rail,(int)(e.Y/zoom)));}
  protected override void OnMouseMove(MouseEventArgs e){HoverAt(At(e));DragHint(e);}
  protected override void OnMouseLeave(EventArgs e){HoverAt(-1);}
  int pressed=-1;
@@ -397,6 +389,9 @@ partial class Studio:Form{
   if(!IsDisposed){Update();HoverAt(At(e));}
  }
  protected override bool ProcessCmdKey(ref Message msg,Keys k){
+  if(k==(Keys.Control|Keys.Down)||k==(Keys.Control|Keys.Up)){
+   Navigate(Routes[(SideIndex()+Routes.Length+(k==(Keys.Control|Keys.Down)?1:-1))%Routes.Length]);return true;
+  }
   if(k==Keys.Escape){Close();return true;}
   if(k==(Keys.Control|Keys.S)){Apply();return true;}
   if((k==Keys.Tab||k==(Keys.Shift|Keys.Tab))&&zones.Count>0){focus=(focus+(k==Keys.Tab?1:-1)+zones.Count)%zones.Count;Invalidate();return true;}
@@ -412,8 +407,8 @@ partial class Studio:Form{
    if(!legacy.UseHover(true))throw new Exception("Windows 10 hover opt-in");
    Volt.CheckPopupPolicy();Volt.CheckFrost();if(Reorder("DHM",0,2)!="HMD")throw new Exception("Drag");
    using(var f=new Studio(true)){
-    f.live=Volt.TestOverview();
-    using(var bitmap=new Bitmap(948,666))using(var graphics=Graphics.FromImage(bitmap)){
+    f.live=Volt.TestOverview();f.TestSidebar();
+    using(var bitmap=new Bitmap(StudioWidth,666))using(var graphics=Graphics.FromImage(bitmap)){
      f.PaintStudio(graphics);
      f.zones.First(z=>z.Box.X==502&&z.Box.Y==481).Do();
      if(f.a.FirstDevice!="test")throw new Exception("Pin");
@@ -422,22 +417,22 @@ partial class Studio:Form{
      if(!f.a.Excluded.Contains("test")||f.a.FirstDevice!="")throw new Exception("Hide");
      f.live=null;f.PaintStudio(graphics);f.a=new Look();f.dirty=true;
     }
-    for(int i=0;i<8;i++){f.tab=i;f.example=i%5;f.dirty=true;if(i==4){f.a.Segments=true;f.a.Grid=true;f.a.AccentNumber=true;}if(i==5){f.a.Rings=true;f.a.Separators=true;f.a.Strong=true;}using(var b=new Bitmap(948,666))using(var g=Graphics.FromImage(b)){f.PaintStudio(g);b.Save("Studio"+i+".png");}}
+    for(int i=0;i<8;i++){f.tab=i;f.example=i%5;f.dirty=true;if(i==4){f.a.Segments=true;f.a.Grid=true;f.a.AccentNumber=true;}if(i==5){f.a.Rings=true;f.a.Separators=true;f.a.Strong=true;}using(var b=new Bitmap(StudioWidth,666))using(var g=Graphics.FromImage(b)){f.PaintStudio(g);b.Save("Studio"+i+".png");}}
     f.tab=8;f.example=0;f.dirty=true;
-    for(int i=0;i<3;i++){f.glassTab=i;using(var b=new Bitmap(948,666))using(var g=Graphics.FromImage(b)){f.PaintStudio(g);b.Save("Glass"+i+".png");}}
+    for(int i=0;i<3;i++){f.glassTab=i;using(var b=new Bitmap(StudioWidth,666))using(var g=Graphics.FromImage(b)){f.PaintStudio(g);b.Save("Glass"+i+".png");}}
     f.a=new Look();f.a.Glass=true;f.a.CardClear=24;f.a.Glow=24;f.a.TileClear=30;f.a.Winter=true;f.a.Shape=2;f.a.Gradient=true;f.a.Segments=false;f.a.Hidden="";f.a.Digits=2;
     f.message="Подключите устройство";
-    foreach(int page in new[]{-3,-2,9,10,11,12}){f.tab=page;f.dirty=true;using(var b=new Bitmap(948,666))using(var g=Graphics.FromImage(b)){f.PaintStudio(g);b.Save("New"+page+".png");}}
+    foreach(int page in new[]{-3,-2,9,10,11,12}){f.tab=page;f.dirty=true;using(var b=new Bitmap(StudioWidth,666))using(var g=Graphics.FromImage(b)){f.PaintStudio(g);b.Save("New"+page+".png");}}
     f.a.Winter=false;f.a.Shape=0;f.a.Digits=0;
     f.MouseGuide();
-    using(var b=new Bitmap(948,666))using(var g=Graphics.FromImage(b)){f.PaintStudio(g);}
+    using(var b=new Bitmap(StudioWidth,666))using(var g=Graphics.FromImage(b)){f.PaintStudio(g);}
     f.zones.First(z=>z.Box.X==504&&z.Box.Y==397).Do();
     if(f.a.Seconds!=60||f.a.Grace!=2||f.a.Delay!=350||!f.modified)throw new Exception("Recommendation");
     f.zones.First(z=>z.Box.X==504&&z.Box.Y==545).Do();
     if(f.a.Seconds!=120||f.a.Grace!=2||f.a.Delay!=350)throw new Exception("Interval");
     Console.WriteLine("Both suggestions OK");f.tab=7;f.dirty=false;
     int was=f.renders;
-    using(var buffer=new Bitmap(948,666))for(int j=0;j<100;j++){f.hover=j%8;using(var g=Graphics.FromImage(buffer))f.PaintStudio(g);}
+    using(var buffer=new Bitmap(StudioWidth,666))for(int j=0;j<100;j++){f.hover=j%8;using(var g=Graphics.FromImage(buffer))f.PaintStudio(g);}
     if(was!=f.renders)throw new Exception("Cache missed");
     Console.WriteLine("100 redraws, 0 preview rebuilds");
     f.a.PeriodButtons=true;f.a.Order="GITB";f.a.Hidden="BT";f.a.Links=true;f.a.Rings=true;f.a.Zoom=115;

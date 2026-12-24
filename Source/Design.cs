@@ -108,7 +108,7 @@ partial class Studio{
   string key=zoom+"-"+a.Glass+"-"+a.Ice+"-"+a.Glow+"-"+a.Winter+"-"+a.Ui[4];
   if(sky==null||key!=skyKey){
    if(sky!=null)sky.Dispose();
-   sky=new Bitmap(ClientSize.Width,ClientSize.Height,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+   sky=new Bitmap((int)Math.Ceiling(948*zoom),ClientSize.Height,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
    using(var bg=Graphics.FromImage(sky)){
     bg.ScaleTransform(zoom,zoom);
     if(a.Glass)Frost.Aurora(bg,new Rectangle(0,0,948,666),a,a.Glow);
