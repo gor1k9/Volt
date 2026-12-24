@@ -14,9 +14,10 @@ using System.Runtime.InteropServices;
 public partial class Look {
  public bool SafeTray, SmartScan=true, Alerts=true, SilentPlay=true;
  public int Atmosphere;
+ public bool Daylight=true;
  public Dictionary<string,string> Accents=new Dictionary<string,string>();
  void ValidateFrost(){
-  Atmosphere=Limit(Atmosphere,0,3);
+  Atmosphere=Limit(Atmosphere,0,5);
   Accents=(Accents??new Dictionary<string,string>()).Where(x=>x.Key.Length<=256&&Regex.IsMatch(x.Value??"",@"\A[0-9a-fA-F]{6}(-[0-9a-fA-F]{6})?\z")).Take(128).ToDictionary(x=>x.Key,x=>x.Value);
  }
  internal string Personal(Device d){
@@ -57,7 +58,8 @@ public partial class Look {
   double t=(uint)Environment.TickCount*.00005*(Speed+10);
   var state=g.Save();
   using(var p=Frost.Path(0,0,w,h,Radius))g.SetClip(p,CombineMode.Intersect);
-  if(Atmosphere==2){
+  if(Atmosphere>=4)Glacier.Ice(g,w,h,Intensity*2,t,Atmosphere==5);
+  else if(Atmosphere==2){
    using(var b=new SolidBrush(Color.FromArgb(Math.Min(210,Intensity*2),GlassColor())))
     for(int i=0;i<65;i++){
      float r=1+i%4;
@@ -93,17 +95,29 @@ partial class Studio {
  void EndDrag(){dragRow=-1;Cursor=Cursors.Default;}
  void DragHint(MouseEventArgs e){if(dragRow>=0)Cursor=RowAt(e)>=0?Cursors.SizeNS:Cursors.No;}
  void FrostPage(){
-  TextAt("Frost  /  Фон и поведение",32,150,19,bright,true);
-  Button("Назад",355,146,95,36,()=>{tab=2;Invalidate();});
-  for(int j=0;j<4;j++){
-   int i=j;Button(new[]{"Без эффекта","Сияние","Частицы","Стекло"}[i],32+i%2*212,201+i/2*44,205,37,()=>{a.Atmosphere=i;Changed();},a.Atmosphere==i);
+  string[] names={"Без эффекта","Северное сияние","Частицы","Стекло","Ледяные кристаллы","Метель"};
+  for(int j=0;j<6;j++){
+   int i=j,x=32+i%3*300,y=131+i/3*151;
+   bool selected=a.Atmosphere==i,hot=Zone(x,y,288,139,()=>{a.Atmosphere=i;Changed();});
+   Box(x,y,288,139,tile,15);
+   var state=g.Save();
+   using(var clip=Frost.Path(x+4,y+4,280,100,12))g.SetClip(clip,CombineMode.Intersect);
+   g.DrawImage(Glacier.Picture(i),x+4,y+4,280,100);
+   g.Restore(state);
+   TextAt(names[i],x+14,y+109,15,selected?accent:bright,true);
+   if(selected||hot)Box(x,y,288,139,selected?accent:faint,15,true);
+   if(selected){
+    Box(x+251,y+108,24,24,accent,12);
+    using(var pen=new Pen(ButtonInk(accent),2))g.DrawLines(pen,new[]{new Point(x+257,y+119),new Point(x+262,y+124),new Point(x+269,y+115)});
+   }
   }
-  Step("Интенсивность",299,a.Intensity,5,100,5,v=>a.Intensity=v,"%");
-  Check("Совместимость · открывать только по клику",32,351,418,a.SafeTray,()=>a.SafeTray=!a.SafeTray);
-  Check("Адаптивная проверка батареи",32,404,418,a.SmartScan,()=>a.SmartScan=!a.SmartScan);
-  Check("Предупреждать о низком заряде",32,457,418,a.Alerts,()=>a.Alerts=!a.Alerts);
-  Check("Тихий режим в игре и на полном экране",32,510,418,a.SilentPlay,()=>a.SilentPlay=!a.SilentPlay);
-  TextAt("Цвет устройства и игры — правый клик на панели.",32,569,14,faint);
+  Step("Интенсивность",438,a.Intensity,5,100,5,v=>a.Intensity=v,"%");
+  Button("Цвета и градиенты",480,438,215,35,()=>Navigate(-1));
+  Button("Настроить стекло",705,438,215,35,()=>Navigate(8));
+  Check("Открывать только по клику",32,491,418,a.SafeTray,()=>a.SafeTray=!a.SafeTray);
+  Check("Адаптивная проверка батареи",32,545,418,a.SmartScan,()=>a.SmartScan=!a.SmartScan);
+  Check("Предупреждать о низком заряде",480,491,440,a.Alerts,()=>a.Alerts=!a.Alerts);
+  Check("Тихий режим в игре и на полном экране",480,545,440,a.SilentPlay,()=>a.SilentPlay=!a.SilentPlay);
  }
 }
 
@@ -233,7 +247,7 @@ partial class Volt {
   }
  }
  void Diagnostics(){
-  string info="Volt 8.3 Frost   ·   "+(Look.Windows10?"Windows 10":"Windows")+"   ·   "+(Environment.Is64BitOperatingSystem?"x64":"x86")+
+  string info="Volt 8.4 Frost   ·   "+(Look.Windows10?"Windows 10":"Windows")+"   ·   "+(Environment.Is64BitOperatingSystem?"x64":"x86")+
    "\r\nПроверок за сеанс: "+scans+"   ·   интервал "+timer.Interval/1000+" с   ·   память "+Environment.WorkingSet/1048576+" МБ"+
    "\r\nРежим совместимости: "+(cfg.SafeTray?"да":"нет")+"   ·   тихий режим: "+(Quiet?"активен":"неактивен")+
    "\r\nМодуль устройств: "+(Reader.HubStatus??"ожидание")+"   ·   последняя ошибка: "+lastError+
@@ -350,7 +364,7 @@ partial class Volt {
  internal static void CheckFrost(){
   var a=Look.Parse("{\"Shape\":6,\"Accents\":{\"a\":\"ABCDEF-FFFFFF\",\"b\":\"?\"}}");
   if(a.Accents.Count!=1||a.Block('B')!=74||IntervalFor(60,true,9,false)!=120||IntervalFor(10,true,9,true)!=10)throw new Exception("Frost config");
-  if(!Newer("8.3.1")||Newer("8.3.0")||Newer("8.1.0")||Newer("dev")||Newer(null))throw new Exception("Update policy");
+  if(!Newer("8.4.1")||Newer("8.4.0")||Newer("8.1.0")||Newer("dev")||Newer(null))throw new Exception("Update policy");
   var seen=new HashSet<string>();var d=new Device{Id="a",Level=10};
   if(ShouldWarn(seen,d,15,false)||!ShouldWarn(seen,d,15,true)||ShouldWarn(seen,d,15,true))throw new Exception("Alert policy");
   d.Charging=true;if(ShouldWarn(seen,d,15,true)||seen.Count!=0)throw new Exception("Reset");
@@ -371,9 +385,87 @@ partial class Volt {
   var options=new JavaScriptSerializer().Deserialize<LocalOptions>("{\"Games\":[]}");
   if(!options.Updates||options.Signal||options.Games.Count!=0)throw new Exception("Optional services");
   if(ValidCommit("main")||!ValidCommit(previous))throw new Exception("Update selection");
-  for(int i=0;i<4;i++){a.Atmosphere=i;using(var b=Example(a,"mouse",51,false))if(b.Width<300)throw new Exception("Render");}
+  for(int i=0;i<6;i++){a.Atmosphere=i;using(var b=Example(a,"mouse",51,false))if(b.Width<300)throw new Exception("Render");}
  }
 }
 partial class Reader {
  public static string WlModels(){return string.Join(", ",wlNames.Values.Distinct());}
+}
+
+// Shared vector artwork for the effect picker and live overlays.
+static class Glacier {
+ static Color C(int rgb){return Color.FromArgb(unchecked((int)0xff000000)|rgb);}
+ static void Face(Graphics g,Color c,params float[] xy){
+  var pts=new PointF[xy.Length/2];
+  for(int j=0;j<pts.Length;j++)pts[j]=new PointF(xy[j*2],xy[j*2+1]);
+  using(var b=new SolidBrush(c))g.FillPolygon(b,pts);
+ }
+ static void Star(Graphics g,float x,float y,float r,int alpha,bool snow){
+  var st=g.Save();g.TranslateTransform(x,y);
+  using(var pen=new Pen(Color.FromArgb(alpha,Color.White),snow?1.4f:1)){
+   for(int j=0;j<(snow?6:4);j++){
+    g.DrawLine(pen,0,0,r,0);
+    if(snow)g.DrawLines(pen,new[]{new PointF(.76f*r,-.23f*r),new PointF(.53f*r,0),new PointF(.76f*r,.23f*r)});
+    g.RotateTransform(snow?60:90);
+   }
+  }
+  g.Restore(st);
+ }
+ public static void Ice(Graphics g,float w,float h,int alpha,double t,bool snow){
+  var st=g.Save();g.TranslateTransform(0,h);g.ScaleTransform(w/280f,-Math.Min(h/100f,w/340f));
+  for(int j=0;j<19;j++){
+   float x=j*16-4,r=12+j%4*3,y=(29+j*31%53)*(.28f+.75f*Math.Abs(x-140)/140),u=x+(j%3-1)*12;
+   Face(g,Color.FromArgb(alpha,C(0x3497ee)),x-r,-5,u,y,x+r,-5);
+   Face(g,Color.FromArgb(alpha,C(0xbefaff)),u,y,x+2,-5,x+r,-5);
+   Face(g,Color.FromArgb(alpha,C(0xefffff)),u,y,x+2,-5,x-r*.42f,y*.35f);
+   Face(g,Color.FromArgb(alpha,C(0x62dcef)),x-r,-5,x+6,y*.36f,x+r,-5);
+   Star(g,u,y,(float)(3+3*Math.Sin(t+j)),Math.Min(255,alpha*2),false);
+  }
+  g.Restore(st);
+  if(snow)for(int j=0;j<23;j++){
+   float x=(float)((j*131+18+13*Math.Sin(t*.32+j))%w),y=(float)((j*37+t*(2+j%3))%(h+36))-18;
+   Star(g,x,y,4+j%5*2,Math.Min(255,alpha*2),true);
+  }
+ }
+ static readonly Bitmap[] pictures=new Bitmap[6];
+ public static Bitmap Picture(int id){
+  if(pictures[id]!=null)return pictures[id];
+  var pic=new Bitmap(560,200);
+  using(var g=Graphics.FromImage(pic)){
+   g.SmoothingMode=SmoothingMode.AntiAlias;g.ScaleTransform(2,2);
+   var top=new[]{0x62bcf9,0x24307d,0x8650de,0x188ddd,0x2563da,0x447cc9};
+   var low=new[]{0xfff1d1,0x65efdf,0xffb49e,0xb6fff9,0x89efff,0xe9fcff};
+   using(var b=new LinearGradientBrush(new Rectangle(0,0,280,101),C(top[id]),C(low[id]),90f))g.FillRectangle(b,0,0,280,100);
+   var rnd=new Random(56);
+   if(id==0)g.FillEllipse(Brushes.Ivory,185,18,33,33);
+   if(id==1)for(int j=0;j<280;j++){
+    float y=(float)(50+15*Math.Sin(j*.027)-j*.1);
+    using(var b=new LinearGradientBrush(new PointF(j,y-47),new PointF(j,y+1),Color.Transparent,j<165?C(0x49ffda):C(0xeab4ff)))
+     g.FillRectangle(b,j,y-46,1,46);
+   }
+   if(id==2||id==3)for(int j=0;j<(id==2?44:9);j++){
+    int x=rnd.Next(280),y=rnd.Next(92),r=id==2?rnd.Next(2,16):rnd.Next(14,48);
+    var rect=new Rectangle(x-r,y-r,r*2,r*2);
+    using(var b=new LinearGradientBrush(rect,Color.FromArgb(8,Color.White),Color.FromArgb(154,Color.White),52f))g.FillEllipse(b,rect);
+    if(id==3){g.DrawEllipse(Pens.LightCyan,rect);g.DrawArc(Pens.White,x-r+4,y-r+4,2*r-8,2*r-8,202,48);}
+   }
+   if(id!=3)for(int j=0;j<7;j++){
+    float x=j*52-18,y=31+rnd.Next(37);
+    Face(g,C(id==1?0x25538b:0x619cdb),x-74,93,x,y,x+71,93);
+    Face(g,C(id==1?0x323d78:0x407cca),x,y,x+71,93,x+14,93);
+    Face(g,C(0xeafaff),x-32,y+(93-y)*32/74,x,y,x+21,y+(93-y)*21/71,x+3,y+8,x-4,y+17,x-6,y+11);
+   }
+   if(id!=3)for(int j=0;j<2;j++){
+    var c=C(id==0?(j==0?0x4398b4:0x13668b):(j==0?0x3965a6:0x183e79));
+    for(int x=0;x<=285;x+=5){
+     float y=(float)(72+14*j+9*Math.Sin(x*.024+j*3));
+     Face(g,c,x-5,102,x,y,x+8,102);
+     Face(g,c,x-5,y+5,x,y-rnd.Next(3,19),x+6,y+5);
+    }
+   }
+   if(id==1||id==2)for(int i=0;i<38;i++)Star(g,rnd.Next(280),rnd.Next(74),rnd.Next(1,5),230,false);
+   if(id>=4)Ice(g,280,100,id==4?255:125,1,id==5);
+  }
+  return pictures[id]=pic;
+ }
 }

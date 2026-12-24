@@ -26,17 +26,18 @@ partial class Studio:Form{
   serviceClock.Tick+=delegate{if(Visible&&WindowState!=FormWindowState.Minimized){string oldState=services.Available;ReadServices();if(serviceStatus!=""||oldState!=services.Available||tab==UpgradePage||tab==RadioPage||tab==GamesPage){serviceStatus="";Invalidate();}}};
   if(!test){InitOverview();ReadServices();Activated+=delegate{ReadServices();Invalidate();};serviceClock.Start();}
   MonitorDevices();LoadProfiles();SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.Opaque,true);
-  Text="Volt Studio 8.3   •   Настройки интерфейса";BackColor=canvas;DoubleBuffered=false;StartPosition=FormStartPosition.CenterScreen;
+  Text="Volt Studio 8.4   •   Настройки интерфейса";BackColor=canvas;DoubleBuffered=false;StartPosition=FormStartPosition.CenterScreen;
   FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;
   using(var painter=CreateGraphics())zoom=test?1:Math.Min(painter.DpiX/96f,Math.Min((Screen.PrimaryScreen.WorkingArea.Height-72)/(float)StudioHeight,(Screen.PrimaryScreen.WorkingArea.Width-24)/(float)StudioWidth));
   ClientSize=new Size((int)Math.Ceiling(StudioWidth*zoom),(int)Math.Ceiling(StudioHeight*zoom));
   Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
   FormClosing+=(s,e)=>{if(writing&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;return;}if(e.CloseReason==CloseReason.UserClosing&&!Discard()){e.Cancel=true;return;}if(modified&&e.CloseReason==CloseReason.UserClosing&&MessageBox.Show("Закрыть без сохранения изменений?","Volt Studio",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)e.Cancel=true;};
  }
- protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);int on=1;DwmSetWindowAttribute(Handle,20,ref on,4);UpdateSurface();}
+ protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);int on=a.Daylight?0:1;DwmSetWindowAttribute(Handle,20,ref on,4);UpdateSurface();}
  readonly Frost surface=new Frost();
  int glassTab;
  void UpdateSurface(){
+  if(IsHandleCreated){int dark=a.Daylight?0:1;DwmSetWindowAttribute(Handle,20,ref dark,4);}
   if(IsHandleCreated)surface.Apply(Handle,a.EditorClear==0?1:a.Backdrop(),true);
  }
  void SelectGlass(int n){
@@ -84,7 +85,12 @@ partial class Studio:Form{
    g.DrawString(text,f,b,new PointF(x,y),fmt);
  }
  void Box(int x,int y,int w,int h,Color c,int r=10,bool outline=false){
-  if(a.Glass&&!outline&&w>60&&h>25&&(c==tile||c==Hex("191D24")||c==Hex("25282E")||c==Hex("32363F")||c==Hex("272B32"))){
+  if(a.Daylight&&!outline){
+   if(c==Hex("191D24")||c==Hex("25282E")||c==Hex("32363F"))c=tile;
+   if(c==Hex("272B32"))c=Hex("D2EAFE");
+   if(c==Hex("454A55"))c=Hex("9BB8CE");
+  }
+  if(!a.Daylight&&a.Glass&&!outline&&w>60&&h>25&&(c==tile||c==Hex("191D24")||c==Hex("25282E")||c==Hex("32363F")||c==Hex("272B32"))){
    using(var pane=Frost.Path(x,y,w,h,r))Frost.Pane(g,pane,c,a.TileClear,a);return;
   }
   int d=Math.Min(Math.Min(w,h),r*2);
@@ -110,7 +116,7 @@ partial class Studio:Form{
   bool hot=Zone(x,y,w,42,()=>{toggle();Changed();});
   Box(x,y,w,42,hot?Hex("272B32"):tile,9);TextAt(label,x+12,y+10,14,bright);
   Box(x+w-50,y+11,37,20,value?accent:Hex("454A55"),10);
-  Box(x+w-(value?33:47),y+14,14,14,value?canvas:bright,7);
+  Box(x+w-(value?33:47),y+14,14,14,a.Daylight?Color.White:value?canvas:bright,7);
  }
  void Changed(){UpdateSurface();dirty=true;modified=true;note="Есть изменения";Invalidate();}
  void Preset(int i){a.Paint=Look.Palettes[i].Split(' ');Changed();}
@@ -358,13 +364,13 @@ partial class Studio:Form{
   g.Clear(active?Color.FromArgb(255*(100-a.EditorClear)/100,canvas):canvas);
   g.SmoothingMode=SmoothingMode.AntiAlias;g.TextRenderingHint=a.Glass?TextRenderingHint.AntiAliasGridFit:TextRenderingHint.ClearTypeGridFit;
   g.ScaleTransform(zoom,zoom);g.TranslateTransform(Rail,TopInset);
-  if(a.Glass||a.Winter)Sky();
+  if(a.Daylight||a.Glass||a.Winter||a.Atmosphere!=0)Sky();
   if(a.FxStudio)using(var wash=Frost.Path(0,-TopInset,948,StudioHeight,3))Prism.Wash(g,a,wash,a.Intensity);
-  using(var veil=new SolidBrush(Color.FromArgb(a.Glass?165:112,canvas)))g.FillRectangle(veil,0,-TopInset,948,StudioHeight);
+
   DrawSidebar();
   bool service=tab==GamesPage||tab==RadioPage||tab==UpgradePage;
   if(service)ServicesPage();else if(tab==PerDevice)DeviceColors();else if(tab==Home)Overview();else if(tab==-3)FrostPage();else if(tab==-1)FxPage();else if(tab==-2)QuickPage();else if(tab==0)Palette();else if(tab==1)Blocks();else if(tab==2)Widgets();else if(tab==3)Devices();else if(tab==4)Details();else if(tab==5)BarOptions();else if(tab==6)Motion();else if(tab==7)Profiles();else if(tab==9)MeterPage();else if(tab==10)ThemePage();else if(tab>=11)DevicesLeft();else GlassPage();
-  if(tab!=Home&&!service){if(tab==6)PowerPage();else if(tab==11)GearRight();else if(tab>=12)MediaPage();else Preview();}
+  if(tab!=Home&&tab!=-3&&!service){if(tab==6)PowerPage();else if(tab==11)GearRight();else if(tab>=12)MediaPage();else Preview();}
   using(var pen=new Pen(Color.FromArgb(32,bright)))g.DrawLine(pen,32,624,916,624);
   Button("Сброс темы",32,654,132,44,()=>{
    if(MessageBox.Show(this,"Вернуть исходное оформление? Для сохранения нажмите «Применить».","Volt",MessageBoxButtons.YesNo)==DialogResult.Yes){a=new Look();Changed();}

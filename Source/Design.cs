@@ -101,19 +101,30 @@ partial class Studio{
  readonly Timer frames=new Timer{Interval=50};
  Bitmap sky;string skyKey;
  void SetTheme(){
+  if(a.Daylight){
+   canvas=Hex("E5F4FF");tile=Hex("FBFDFF");bright=Hex("112D49");faint=Hex("43617E");
+   accent=Hex("0364C5");stroke=Hex("BCD6EA");return;
+  }
+  stroke=Hex("31353B");
   canvas=a.UiColor(1);tile=a.UiColor(2);bright=a.UiColor(5);faint=a.UiColor(6);
   accent=a.Winter?a.UiColor(4):a.UiColor(0);
  }
  void Sky(){
-  string key=zoom+"-"+a.Glass+"-"+a.Ice+"-"+a.Glow+"-"+a.Winter+"-"+a.Ui[4];
+  string key=(a.Atmosphere>=4)+"-"+a.Daylight+"-"+zoom+"-"+a.Glass+"-"+a.Ice+"-"+a.Glow+"-"+a.Winter+"-"+a.Ui[4];
   if(sky==null||key!=skyKey){
    if(sky!=null)sky.Dispose();
    sky=new Bitmap((int)Math.Ceiling(948*zoom),ClientSize.Height,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
    using(var bg=Graphics.FromImage(sky)){
     bg.ScaleTransform(zoom,zoom);
-    if(a.Glass)Frost.Aurora(bg,new Rectangle(0,0,948,StudioHeight),a,a.Glow);
+    if(a.Daylight){
+     bg.SmoothingMode=SmoothingMode.AntiAlias;
+     using(var b=new LinearGradientBrush(new Rectangle(0,0,948,StudioHeight),Hex("C5E7FF"),Hex("F3FAFF"),55f))
+      bg.FillRectangle(b,0,0,948,StudioHeight);
+     if(a.Atmosphere<4)Glacier.Ice(bg,948,StudioHeight,54,0,false);
+    }
+    else if(a.Glass)Frost.Aurora(bg,new Rectangle(0,0,948,StudioHeight),a,a.Glow);
     if(a.Winter)IceFrame.Draw(bg,948,StudioHeight,130);
-    if(a.Winter)using(var veil=new LinearGradientBrush(new Rectangle(0,0,948,StudioHeight),Color.FromArgb(72,22,76,137),Color.FromArgb(12,accent),65))bg.FillRectangle(veil,0,0,948,StudioHeight);
+    if(a.Winter&&!a.Daylight)using(var veil=new LinearGradientBrush(new Rectangle(0,0,948,StudioHeight),Color.FromArgb(72,22,76,137),Color.FromArgb(12,accent),65))bg.FillRectangle(veil,0,0,948,StudioHeight);
    }
    skyKey=key;
   }
