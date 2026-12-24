@@ -94,9 +94,17 @@ partial class Studio:Form{
   }
  }
  bool Zone(int x,int y,int w,int h,Action action){zones.Add(new Hit{Box=new Rectangle(x,y,w,h),Do=action});return zones.Count-1==hover;}
+ static double LightChannel(byte component){
+  double c=component/255d;
+  return c<=.04045?c/12.92:Math.Pow((c+.055)/1.055,2.4);
+ }
+ static Color ButtonInk(Color fill){
+  double y=.2126*LightChannel(fill.R)+.7152*LightChannel(fill.G)+.0722*LightChannel(fill.B);
+  return y>.18?Hex("080D13"):Color.White;
+ }
  void Button(string text,int x,int y,int w,int h,Action action,bool on=false){
-  bool hot=Zone(x,y,w,h,action);Box(x,y,w,h,on?(hot?BlendInk(accent,Color.White,16):accent):Surface(hot?16:9),10);
-  TextAt(text,x+w/2,y+(h-20)/2,14,on?(accent.GetBrightness()>.56f?Hex("101114"):Color.White):bright,true,true);
+  bool hot=Zone(x,y,w,h,action);var fill=on?(hot?BlendInk(accent,Color.White,16):accent):Surface(hot?16:9);Box(x,y,w,h,fill,10);
+  TextAt(text,x+w/2,y+(h-20)/2,14,on?ButtonInk(fill):bright,true,true);
  }
  void Check(string label,int x,int y,int w,bool value,Action toggle){
   bool hot=Zone(x,y,w,42,()=>{toggle();Changed();});
@@ -411,6 +419,7 @@ partial class Studio:Form{
    if(!legacy.UseHover(true))throw new Exception("Windows 10 hover opt-in");
    Volt.CheckPopupPolicy();Volt.CheckFrost();if(Reorder("DHM",0,2)!="HMD")throw new Exception("Drag");
    using(var f=new Studio(true)){
+    if(ButtonInk(Color.Cyan).R>32||ButtonInk(Color.Navy).R<224)throw new Exception("Button contrast");
     f.live=Volt.TestOverview();
     var demo=f.live.Items[0];
     demo.Minutes=Enumerable.Range(0,481).Select(k=>1440-k*3).ToArray();
